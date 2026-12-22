@@ -7,3 +7,6 @@ local.properties
 *.log
 _ref/
 .gradle-user-home/
+MEMORY.md
+.agents/
+output/
