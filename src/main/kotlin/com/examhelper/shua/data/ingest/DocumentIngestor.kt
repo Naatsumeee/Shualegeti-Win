@@ -84,6 +84,9 @@ internal data class PdfTextLayer(
 class DocumentIngestor(
     private val ocrEngine: OcrProvider = OnnxRapidOcrEngine()
 ) {
+    init {
+        PdfBoxFontBootstrap.installOnce()
+    }
 
     /** Whether this ingest actually invoked OCR (as opposed to a text layer). */
     @Volatile
@@ -733,6 +736,7 @@ class DocumentIngestor(
 
         /** 快速检测是否为 >120 页且抽样 5 页文字层均稀疏/为空的纯图片扫描件 PDF。 */
         suspend fun inspectPdfScan(file: File): PdfScanInfo = withContext(Dispatchers.IO) {
+            PdfBoxFontBootstrap.installOnce()
             try {
                 PDDocument.load(file, MemoryUsageSetting.setupTempFileOnly()).use { doc ->
                     val total = doc.numberOfPages

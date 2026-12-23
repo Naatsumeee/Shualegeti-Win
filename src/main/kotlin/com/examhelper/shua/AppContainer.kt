@@ -8,6 +8,7 @@ import com.examhelper.shua.data.knowledge.DesktopKnowledgeBuilder
 import com.examhelper.shua.data.llm.LlmClient
 import com.examhelper.shua.data.ocr.OnnxRapidOcrEngine
 import com.examhelper.shua.data.pdf.DesktopPdfExporter
+import com.examhelper.shua.data.pomodoro.DesktopPomodoroController
 import com.examhelper.shua.data.repo.AiPracticeRepository
 import com.examhelper.shua.data.repo.BankRepository
 import com.examhelper.shua.data.repo.KnowledgeRepository
@@ -26,6 +27,10 @@ class AppContainer(rootDir: File = AppPaths.defaultRootDir()) : Closeable {
     val paths: AppPaths = AppPaths(rootDir)
     val db: AppDatabase = AppDatabase.open(File(paths.rootDir, "shua.db"))
     val settings: SettingsStore = SettingsStore(paths.rootDir)
+    val pomodoro: DesktopPomodoroController = DesktopPomodoroController(
+        pomodoroDao = db.pomodoroDao(),
+        settingsStore = settings
+    )
     val storage: AppStorage = AppStorage(paths)
     val imageStore: QuestionImageStore = QuestionImageStore(storage)
     val kbImageStore: KbImageStore = KbImageStore(storage.kbImagesDir)
@@ -102,6 +107,7 @@ class AppContainer(rootDir: File = AppPaths.defaultRootDir()) : Closeable {
     val aiPracticeRunner: DesktopAiPracticeRunner by aiPracticeRunnerLazy
 
     override fun close() {
+        runCatching { pomodoro.dispose() }
         runCatching { if (aiPracticeRunnerLazy.isInitialized()) aiPracticeRunner.close() }
         runCatching { if (knowledgeBuilderLazy.isInitialized()) knowledgeBuilder.close() }
         runCatching { if (importRunnerLazy.isInitialized()) importRunner.close() }

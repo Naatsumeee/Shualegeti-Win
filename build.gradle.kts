@@ -1,3 +1,5 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.compose)
@@ -27,6 +29,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.onnxruntime)
     implementation(libs.pdfbox)
+    implementation(libs.jna)
+    implementation(libs.jna.platform)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
@@ -36,8 +40,22 @@ compose.desktop {
     application {
         mainClass = "com.examhelper.shua.MainKt"
         nativeDistributions {
+            targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Shualegeti-Win"
             packageVersion = "1.0.0"
+            vendor = "Naatsumeee"
+            description = "ShuaGeLeTi Windows Desktop"
+            modules(
+                "java.sql",
+                "java.desktop",
+                "java.naming",
+                "jdk.unsupported",
+                "java.management",
+                "java.logging",
+                "java.instrument",
+                "jdk.crypto.ec",
+                "java.xml"
+            )
         }
     }
 }

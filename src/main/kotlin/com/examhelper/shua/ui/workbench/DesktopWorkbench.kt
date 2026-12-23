@@ -32,7 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
@@ -96,6 +96,7 @@ import com.examhelper.shua.ui.stats.StatsView
 import com.examhelper.shua.ui.wrongbook.WrongBookView
 import com.examhelper.shua.ui.platform.ClipboardPayload
 import com.examhelper.shua.ui.platform.readClipboardPayload
+import com.examhelper.shua.ui.pomodoro.PomodoroDialog
 import com.examhelper.shua.ui.settings.AppearanceWorkbenchDialog
 import com.examhelper.shua.ui.study.StudyController
 import com.examhelper.shua.ui.theme.FrostedDialog
@@ -151,6 +152,7 @@ fun DesktopWorkbench(
     val state by controller.state.collectAsState()
     val banks by container.bankRepo.observeBanks().collectAsState(initial = emptyList())
     val settings by container.settings.settings.collectAsState()
+    val pomodoroState by container.pomodoro.state.collectAsState()
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
@@ -169,6 +171,7 @@ fun DesktopWorkbench(
     var backupInitialAction by remember { mutableStateOf<BackupInitialAction?>(null) }
     var showProviders by remember { mutableStateOf(false) }
     var showAppearance by remember { mutableStateOf(false) }
+    var showPomodoro by remember { mutableStateOf(false) }
     var showExam by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
     var pendingImportFiles by remember { mutableStateOf<List<File>>(emptyList()) }
@@ -314,16 +317,15 @@ fun DesktopWorkbench(
             DesktopActivityBar(
                 active = destination,
                 onSelect = { destination = it },
-                onOpenPomodoro = {
-                    // M4 将替换为桌面番茄钟弹窗与悬浮球控制器
-                },
+                onOpenPomodoro = { showPomodoro = true },
                 onOpenImport = { openImportDialog(emptyList(), "") },
                 onOpenBackup = {
                     backupInitialAction = null
                     showBackup = true
                 },
                 onOpenProviders = { showProviders = true },
-                onOpenAppearance = { showAppearance = true }
+                onOpenAppearance = { showAppearance = true },
+                pomodoroActive = pomodoroState.phase.isActive
             )
 
             AnimatedContent(
@@ -479,6 +481,7 @@ fun DesktopWorkbench(
                                         backupInitialAction = BackupInitialAction.IMPORT_QBK
                                         showBackup = true
                                     },
+                                    onOpenPomodoro = { showPomodoro = true },
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -621,6 +624,12 @@ fun DesktopWorkbench(
             onDismiss = { generateTargetBank = null }
         )
     }
+    if (showPomodoro) {
+        PomodoroDialog(
+            controller = container.pomodoro,
+            onDismiss = { showPomodoro = false }
+        )
+    }
 }
 
 @Composable
@@ -697,7 +706,7 @@ private fun WorkbenchTopBar(
         )
 
         TopToggle(
-            icon = Icons.Filled.Notes,
+            icon = Icons.AutoMirrored.Filled.Notes,
             label = "解析",
             active = !rightCollapsed,
             onClick = onToggleRight

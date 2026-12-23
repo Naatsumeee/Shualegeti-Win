@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Save
@@ -580,7 +580,7 @@ private fun BankRowItem(
             )
         }
         Icon(
-            imageVector = if (isGroup) Icons.Filled.Folder else Icons.Filled.List,
+            imageVector = if (isGroup) Icons.Filled.Folder else Icons.AutoMirrored.Filled.List,
             contentDescription = null,
             modifier = Modifier.size(15.dp),
             tint = if (highlighted) extra.terracotta else extra.inkSoft

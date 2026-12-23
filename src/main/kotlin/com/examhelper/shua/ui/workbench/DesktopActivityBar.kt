@@ -20,7 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Hub
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
@@ -48,7 +48,7 @@ import com.examhelper.shua.ui.theme.springInteractive
  * 桌面端左侧 52dp 主导航目标（M3/M4 视图平滑挂载于此）。
  */
 enum class WorkbenchDestination(val label: String, val icon: ImageVector) {
-    STUDY("刷题", Icons.Filled.MenuBook),
+    STUDY("刷题", Icons.AutoMirrored.Filled.MenuBook),
     WRONGBOOK("错题", Icons.Filled.BookmarkBorder),
     STATS("统计", Icons.Filled.BarChart),
     KNOWLEDGE("知识", Icons.Filled.Hub),

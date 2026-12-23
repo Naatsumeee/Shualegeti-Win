@@ -53,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -87,6 +88,7 @@ import com.examhelper.shua.data.model.QuestionChoices
 import com.examhelper.shua.data.model.QuestionOption
 import com.examhelper.shua.data.repo.StudySession
 import com.examhelper.shua.ui.platform.loadImageBitmap
+import com.examhelper.shua.ui.pomodoro.PomodoroStudyBar
 import com.examhelper.shua.ui.study.StudyController
 import com.examhelper.shua.ui.study.StudyUiState
 import com.examhelper.shua.ui.theme.ChipTone
@@ -115,9 +117,11 @@ fun StudyCanvasPane(
     onImportDocument: () -> Unit = {},
     onImportShua: () -> Unit,
     onImportQbk: () -> Unit,
+    onOpenPomodoro: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val extra = shuaColors
+    val pomodoroState by container.pomodoro.state.collectAsState()
     var confettiMilestone by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(state.streakMilestone) { confettiMilestone = state.streakMilestone }
 
@@ -154,6 +158,16 @@ fun StudyCanvasPane(
                 }
                 else -> QuestionView(container, controller, state, focusTracker)
             }
+        }
+
+        if (pomodoroState.phase.isActive) {
+            PomodoroStudyBar(
+                state = pomodoroState,
+                onTogglePause = { container.pomodoro.togglePause() },
+                onSkip = { container.pomodoro.skipPhase() },
+                onOpenDialog = onOpenPomodoro,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
+            )
         }
 
         val milestone = confettiMilestone

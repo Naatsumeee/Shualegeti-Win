@@ -3,6 +3,7 @@ package com.examhelper.shua.data.pdf
 import com.examhelper.shua.data.db.KnowledgeNode
 import com.examhelper.shua.data.db.Question
 import com.examhelper.shua.data.db.QuestionType
+import com.examhelper.shua.data.ingest.PdfBoxFontBootstrap
 import com.examhelper.shua.data.model.JsonCodec
 import com.examhelper.shua.data.repo.KnowledgeRepository
 import org.apache.pdfbox.pdmodel.PDDocument
@@ -23,6 +24,7 @@ class DesktopPdfExporter {
         includeAnswers: Boolean = true,
         includeAnalysis: Boolean = true
     ): ByteArray {
+        PdfBoxFontBootstrap.installOnce()
         val title = bankName.trim().ifBlank { "题库导出" }
         return writePdf(title) { canvas ->
             canvas.documentTitle(title, "题库 PDF · 共 ${questions.size} 题")
