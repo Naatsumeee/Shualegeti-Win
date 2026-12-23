@@ -1,6 +1,6 @@
 # AGENTS.md — 刷了个题 · Windows 桌面端 (Shualegeti-Win) 项目记忆
 
-> 本文件是项目的长期公共记忆，供任何模型/Agent 无缝接手开发。最后更新：2026-12-23（**M1 已完成**：Compose Desktop 三栏工作台 + Room KMP v25 + 8 套主题与外观工作台 + KaTeX 6 TTF + `.shua`/`.qbk`/`.shuatheme` 无损互通；**6 suites / 26 tests** 全绿、`--smoke-test` 通过，M1 基线提交 `b088402`）。
+> 本文件是项目的长期公共记忆，供任何模型/Agent 无缝接手开发。最后更新：2026-12-23（**M2 已完成**：在 M1 基础上接入 Apache PDFBox JVM `2.0.32`、纯 JVM ONNX Runtime `1.20.0` 离线 OCR（PP-OCRv5 det/rec/cls + 词典 + PP-DocLayout-S + 双栏重排）、`.docx/.doc/.pptx/.pdf/.md/.txt/图片` 导入流水线与批量串行队列、>120 页扫描 PDF 自动切分、AI 批量补全答案与三省六部、窗口拖拽导入与 `Ctrl+V` 剪贴板粘贴；**8 suites / 35 tests** 全绿、`--smoke-test` 通过）。
 >
 > **文档分工**（别把四份混在一起）：
 > - `AGENTS.md`（本文件，**入库**）—— 项目的长期公共记忆：架构、决策、踩过的坑、路线图。所有 Agent 都该读。
@@ -22,7 +22,7 @@
 1. **完全独立仓库**：不与 Android 仓做 Composite Build 或 Monorepo 合并，Android v1.8.0 零回归风险，纯 JVM 业务层按需同步。
 2. **首版聚焦 Windows 10/11**：默认数据目录 `%APPDATA%\ShuaGeLeTi`（无环境变量时回退 `${user.home}/.shualegeti`）；通用代码保持跨平台 `java.io.File` / Path 习惯，便于以后扩展 macOS。
 3. **Room KMP 2.7.1 + BundledSQLiteDriver 2.5.1**：严格对齐 Android **Room v25** 全部 20 张实体表与 12 个 DAO（`Entities.kt` / `Daos.kt`），编译期校验 SQL。
-4. **离线 OCR 延后到 M2**：采用纯 JVM `com.microsoft.onnxruntime` 复用 Android 端 5 个 ONNX 模型（PP-OCRv5 det/rec/cls + 词典 + PP-DocLayout-S），无需本机装 MSVC/MinGW。
+4. **离线 OCR 已在 M2 落地**：采用纯 JVM `com.microsoft.onnxruntime:onnxruntime:1.20.0`（自带 Windows x64 DLL，免装 MSVC/MinGW）复用 Android 端 5 个 ONNX 模型（PP-OCRv5 det/rec/cls + 词典 + PP-DocLayout-S）。**关键通道约定**：`DbNet`/`CrnnNet`/`AngleNet` 全走 **BGR** CHW，`LayoutNet` 走 **RGB** CHW（letterbox `480×480`）。
 5. **全新三栏桌面工作台**：左栏题库章节树 + 中栏刷题画布 + 右栏常驻检视栏（解析与深度解题 / 时间戳笔记 / 流式问 AI / 答题卡），配齐键鼠快捷键。
 
 ## 开发环境与常用命令
@@ -32,7 +32,7 @@
 | JDK | `C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot`（`jvmToolchain(17)`） |
 | Gradle | `8.9` wrapper（腾讯镜像，已配置 `gradle-wrapper.properties`） |
 | Kotlin / CMP | Kotlin `2.1.20`（`kotlin("jvm")`）· Compose Multiplatform `1.8.0` · KSP `2.1.20-2.0.1` |
-| 数据与网络 | Room `2.7.1` · `sqlite-bundled:2.5.1` · OkHttp `4.12.0` (`okhttp` + `okhttp-sse`) · `kotlinx-serialization-json:1.7.3` |
+| 数据与网络 | Room `2.7.1` · `sqlite-bundled:2.5.1` · OkHttp `4.12.0` (`okhttp` + `okhttp-sse`) · `kotlinx-serialization-json:1.7.3` · `onnxruntime:1.20.0` · `pdfbox:2.0.32` |
 | 本地 Gradle 缓存 | 若沙盒/权限受限可指向项目内 `.gradle-user-home`（已 `.gitignore`） |
 
 ```powershell
@@ -93,6 +93,6 @@ src/main/resources/
 ## 里程碑路线图
 
 - **M1（已完成）**：工程底座 + Room KMP v25 + 三栏桌面工作台 + 8 套主题与外观工作台 + KaTeX 6 TTF + `.shua`/`.qbk`/`.shuatheme` 无损互通 + AI 模型配置与流式问答。
-- **M2（规划中）**：`.docx` / `.doc` / `.pptx` / 文字 PDF 导入 + 纯 JVM ONNX Runtime 离线 OCR（PP-OCRv5 + PP-DocLayout-S + 双栏重排）+ 拖拽/剪贴板粘贴图片导入。
+- **M2（已完成）**：`.docx` / `.doc` / `.pptx` / 文字与扫描 PDF 导入 + 纯 JVM ONNX Runtime 离线 OCR（PP-OCRv5 + PP-DocLayout-S + 双栏重排）+ 多文件串行队列与 >120p 扫描 PDF 自动切分 + AI 补全答案/三省六部 + 拖拽与 `Ctrl+V` 剪贴板粘贴图片。
 - **M3（规划中）**：知识库大纲与 Obsidian 神经图谱 + AI 定制出题 + 错题本 + 统计热力图 + PDF 导出。
 - **M4（规划中）**：番茄钟桌面悬浮球 + 系统托盘 + JNA 增强模式防切出监控 + `jpackage` Windows 安装包分发。

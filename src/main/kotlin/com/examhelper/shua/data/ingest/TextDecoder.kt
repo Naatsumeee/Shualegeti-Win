@@ -33,4 +33,32 @@ object TextDecoder {
     } catch (_: CharacterCodingException) {
         null
     }
+
+    /**
+     * 判断 PDF 文字层是否明显乱码：未映射字符、控制字符或私有区字符占比过高时，
+     * 视为不可用文字层并回退 OCR。极短文本不做判断，避免误伤正常单字符页。
+     */
+    fun looksGarbled(text: String): Boolean {
+        val sample = text.trim()
+        if (sample.length < 8) return false
+        var total = 0
+        var replacement = 0
+        var control = 0
+        var privateUse = 0
+        for (ch in sample) {
+            if (ch.isWhitespace()) continue
+            total++
+            val code = ch.code
+            when {
+                ch == '\uFFFD' -> replacement++
+                code < 0x20 || code in 0x7F..0x9F || code in 0xD800..0xDFFF -> control++
+                code in 0xE000..0xF8FF || code in 0xF0000..0xFFFFD || code in 0x100000..0x10FFFD ->
+                    privateUse++
+            }
+        }
+        if (total == 0) return false
+        return replacement.toDouble() / total >= 0.08 ||
+            control.toDouble() / total >= 0.10 ||
+            privateUse.toDouble() / total >= 0.35
+    }
 }

@@ -78,6 +78,29 @@ object DesktopFileDialogs {
         }
     }
 
+    suspend fun pickOpenFiles(
+        title: String,
+        extensions: List<String> = emptyList()
+    ): List<File> = withContext(Dispatchers.IO) {
+        runOnEdt {
+            val normalized = normalizeExtensions(extensions)
+            val dialog = FileDialog(null as Frame?, title, FileDialog.LOAD)
+            try {
+                dialog.isMultipleMode = true
+                if (normalized.isNotEmpty()) {
+                    dialog.file = wildcardPattern(normalized)
+                    dialog.filenameFilter = filenameFilter(normalized)
+                }
+                dialog.isVisible = true
+                dialog.files
+                    ?.filterTo(mutableListOf()) { it.isFile }
+                    ?: emptyList()
+            } finally {
+                dialog.dispose()
+            }
+        }
+    }
+
     suspend fun pickSaveFile(
         title: String,
         suggestedFileName: String,

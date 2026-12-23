@@ -14,7 +14,7 @@
 
 > **注意**：AI 深度解题与「问 AI」功能由你自己的 API Key 驱动（兼容 DeepSeek / OpenAI / OpenRouter / 自定义 OpenAI 兼容接口）；不配置 Key 也能离线导入 `.shua` / `.qbk` 正常刷题、记笔记。
 
-## ✨ 当前版本特性（M1）
+## ✨ 当前版本特性（M1 + M2）
 
 ### 1. 全新三栏桌面工作台
 - **左栏 · 题库与章节树**：实时订阅本地数据库，支持搜索、`全部 / 置顶 / 归档` 筛选、题库分组折叠、置顶/归档/重命名/导出 `.qbk`/删除，底部一键导入 `.shua` 或 `.qbk`。
@@ -37,6 +37,12 @@
 ### 4. 自带 API Key 驱动 AI
 支持多模型管理（DeepSeek / OpenAI / OpenRouter / 自定义模板）、主模型切换、连通性测试、全局思考强度（`Off / Low / High / Max`）、自定义 `requestParamsJson` 以及自定义系统提示词。
 
+### 5. 文档导入与纯 JVM 离线 OCR（M2 新增）
+- **多源文档导入**：支持 `.docx` / `.doc` / `.pptx` / 文字型 PDF / 扫描型 PDF / `.md` / `.txt` / 图片多选导入，支持**直接拖拽文件到窗口**与**全局 `Ctrl+V` 剪贴板粘贴图片/文件**。
+- **纯 JVM 离线 OCR（免装额外环境）**：内置 `onnxruntime:1.20.0` 与 5 个 ONNX 模型（PP-OCRv5 det/rec/cls + 词典 + PP-DocLayout-S），支持版面分析、页眉页脚去噪、双栏阅读顺序重排与 1–4 路并发。
+- **串行队列与自动切分**：支持多文件串行队列、`>120` 页纯图扫描 PDF 自动切分（`<200` 页对半切分，`≥200` 页每份 ≤80 页）、页级断点续传、解析审计报告（缺答案/失败分块明细）与 LaTeX 预览确认入库。
+- **AI 批量补全答案**：左栏题库菜单支持「AI 补全答案」（仅补缺失 / 极简补全 / 全部重生成），可选 **三省六部** 多模型交叉验证，实时显示进度、Token 与估算费用。
+
 ## ⌨️ 键盘快捷键
 
 | 快捷键 | 功能 |
@@ -49,6 +55,7 @@
 | `Ctrl+1` / `2` / `3` / `4` | 切换右栏 Tab（解析 / 笔记 / 问 AI / 答题卡） |
 | `Ctrl+K` | 跳到「问 AI」Tab 并聚焦输入框 |
 | `Ctrl+B` / `Ctrl+I` | 折叠或展开左栏 / 右栏 |
+| `Ctrl+V` | 粘贴剪贴板图片/文件直接发起导入 |
 | `Esc` | 取消输入框聚焦 / 关闭弹窗 |
 
 > 在文本框输入笔记、搜索或追问 AI 时，单键快捷键会自动停用，不会误触翻题或作答。
@@ -66,7 +73,7 @@ $env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot'
 # 无界面冒烟检查
 .\gradlew.bat run --args="--smoke-test"
 
-# 运行全量单元测试（6 suites / 26 tests）
+# 运行全量单元测试（8 suites / 35 tests，含真实 ONNX OCR 测试）
 .\gradlew.bat test --rerun-tasks --console=plain
 ```
 
@@ -77,7 +84,7 @@ $env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot'
 | 阶段 | 状态 | 内容 |
 |---|---|---|
 | **M1** | ✅ 已完成 | 工程底座、Room KMP v25、三栏工作台、8 套主题与外观工作台、KaTeX 6 TTF、`.shua`/`.qbk`/`.shuatheme` 无损互通、流式问 AI 与深度解题 |
-| **M2** | 计划中 | `.docx`/`.doc`/`.pptx`/文字 PDF 导入、纯 JVM ONNX Runtime 离线 OCR（PP-OCRv5 + 版面分析）、拖拽与剪贴板粘贴图片 |
+| **M2** | ✅ 已完成 | `.docx`/`.doc`/`.pptx`/文字与扫描 PDF 导入、纯 JVM ONNX Runtime 离线 OCR（PP-OCRv5 + 版面分析）、AI 补全答案/三省六部、拖拽与剪贴板粘贴图片 |
 | **M3** | 计划中 | 知识库大纲与神经图谱、AI 定制出题、独立错题本、统计热力图、PDF 导出 |
 | **M4** | 计划中 | 番茄钟置顶悬浮球、系统托盘、JNA 增强模式防切出监控、`jpackage` Windows 安装包分发 |
 

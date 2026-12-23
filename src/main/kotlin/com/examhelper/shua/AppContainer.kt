@@ -1,7 +1,10 @@
 package com.examhelper.shua
 
 import com.examhelper.shua.data.db.AppDatabase
+import com.examhelper.shua.data.generate.DesktopGenerateRunner
+import com.examhelper.shua.data.importjob.DesktopImportRunner
 import com.examhelper.shua.data.llm.LlmClient
+import com.examhelper.shua.data.ocr.OnnxRapidOcrEngine
 import com.examhelper.shua.data.repo.BankRepository
 import com.examhelper.shua.data.repo.LocalDataRepository
 import com.examhelper.shua.data.repo.StudyRepository
@@ -33,7 +36,43 @@ class AppContainer(rootDir: File = AppPaths.defaultRootDir()) : Closeable {
         themeAssetStore = themeAssetStore
     )
 
+    private val ocrEngineLazy = lazy {
+        OnnxRapidOcrEngine(settings.settings.value.rapidOcrConcurrency)
+    }
+    val ocrEngine: OnnxRapidOcrEngine by ocrEngineLazy
+
+    private val importRunnerLazy = lazy {
+        DesktopImportRunner(
+            jobDao = db.importJobDao(),
+            providerDao = db.providerDao(),
+            aiUsageDao = db.aiUsageDao(),
+            questionDao = db.questionDao(),
+            storage = storage,
+            imageStore = imageStore,
+            bankRepo = bankRepo,
+            settings = settings,
+            llmClient = llmClient,
+            ocrProviderFactory = { OnnxRapidOcrEngine(settings.settings.value.rapidOcrConcurrency) }
+        )
+    }
+    val importRunner: DesktopImportRunner by importRunnerLazy
+
+    private val generateRunnerLazy = lazy {
+        DesktopGenerateRunner(
+            jobDao = db.generateJobDao(),
+            providerDao = db.providerDao(),
+            aiUsageDao = db.aiUsageDao(),
+            bankRepo = bankRepo,
+            settings = settings,
+            llmClient = llmClient
+        )
+    }
+    val generateRunner: DesktopGenerateRunner by generateRunnerLazy
+
     override fun close() {
-        db.close()
+        runCatching { if (importRunnerLazy.isInitialized()) importRunner.close() }
+        runCatching { if (generateRunnerLazy.isInitialized()) generateRunner.close() }
+        runCatching { if (ocrEngineLazy.isInitialized()) ocrEngine.close() }
+        runCatching { db.close() }
     }
 }

@@ -25,6 +25,8 @@ dependencies {
     implementation(libs.okhttp.sse)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.swing)
+    implementation(libs.onnxruntime)
+    implementation(libs.pdfbox)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)

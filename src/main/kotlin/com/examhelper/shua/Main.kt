@@ -6,7 +6,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -14,6 +16,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.examhelper.shua.ui.platform.installWindowFileDropTarget
 import com.examhelper.shua.ui.study.StudyController
 import com.examhelper.shua.ui.theme.ShuaTheme
 import com.examhelper.shua.ui.theme.ThemeWallpaperLayer
@@ -21,6 +24,7 @@ import com.examhelper.shua.ui.workbench.DesktopWorkbench
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.awt.Dimension
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.system.exitProcess
 
@@ -67,6 +71,7 @@ private fun runSmokeTest() {
 private fun runDesktopApp() {
     application {
         val container = remember { AppContainer() }
+        var droppedFiles by remember { mutableStateOf<List<File>>(emptyList()) }
         val controller = remember {
             StudyController(
                 bankRepo = container.bankRepo,
@@ -113,6 +118,12 @@ private fun runDesktopApp() {
             ),
             title = "刷了个题 · Desktop"
         ) {
+            DisposableEffect(window) {
+                val uninstall = installWindowFileDropTarget(window) { files ->
+                    droppedFiles = files
+                }
+                onDispose { uninstall() }
+            }
             LaunchedEffect(Unit) {
                 window.minimumSize = Dimension(960, 640)
             }
@@ -133,6 +144,8 @@ private fun runDesktopApp() {
                     DesktopWorkbench(
                         container = container,
                         controller = controller,
+                        externalImportFiles = droppedFiles,
+                        onExternalImportFilesConsumed = { droppedFiles = emptyList() },
                         modifier = Modifier.fillMaxSize()
                     )
                 }

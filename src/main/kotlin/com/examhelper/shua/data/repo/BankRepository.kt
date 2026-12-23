@@ -322,13 +322,14 @@ class BankRepository(
     }
 
     /** 由解析结果创建题库 */
-    suspend fun createBank(name: String, sourceFileName: String?, parsed: List<ParsedQuestion>): Long {
-        val bankId = bankDao.insert(
-            QuestionBank(name = name, sourceFileName = sourceFileName, questionCount = parsed.size)
-        )
-        questionDao.insertAll(parsed.mapIndexed { index, p -> p.toEntity(bankId, index) })
-        return bankId
-    }
+    suspend fun createBank(name: String, sourceFileName: String?, parsed: List<ParsedQuestion>): Long =
+        db.withTransaction {
+            val bankId = bankDao.insert(
+                QuestionBank(name = name, sourceFileName = sourceFileName, questionCount = parsed.size)
+            )
+            questionDao.insertAll(parsed.mapIndexed { index, p -> p.toEntity(bankId, index) })
+            bankId
+        }
 
     /** 把新导入的题目追加到已有题库末尾，章节/题目顺序严格按本次导入顺序。 */
     suspend fun appendQuestions(bankId: Long, parsed: List<ParsedQuestion>): Long {

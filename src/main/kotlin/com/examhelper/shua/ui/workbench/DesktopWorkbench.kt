@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +43,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,16 +71,25 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.examhelper.shua.AppContainer
+import com.examhelper.shua.data.db.QuestionBank
 import com.examhelper.shua.data.db.StudyMode
 import com.examhelper.shua.data.model.StudyFilter
+import com.examhelper.shua.ui.dialogs.GenerateAnswersDialog
+import com.examhelper.shua.ui.dialogs.ImportDocumentDialog
 import com.examhelper.shua.ui.dialogs.ProvidersDialog
 import com.examhelper.shua.ui.dialogs.ShuaBackupDialog
+import com.examhelper.shua.ui.platform.ClipboardPayload
+import com.examhelper.shua.ui.platform.readClipboardPayload
 import com.examhelper.shua.ui.settings.AppearanceWorkbenchDialog
 import com.examhelper.shua.ui.study.StudyController
 import com.examhelper.shua.ui.theme.shuaColors
 import com.examhelper.shua.ui.theme.serifTitle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.awt.Cursor
+import java.io.File
 
 enum class InspectorTab(val label: String) {
     ANALYSIS("解析"),
@@ -114,6 +125,8 @@ internal fun Modifier.trackTextFocus(tracker: WorkbenchFocusTracker, key: String
 fun DesktopWorkbench(
     container: AppContainer,
     controller: StudyController,
+    externalImportFiles: List<File> = emptyList(),
+    onExternalImportFilesConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val state by controller.state.collectAsState()
@@ -121,6 +134,7 @@ fun DesktopWorkbench(
     val settings by container.settings.settings.collectAsState()
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
     val rootFocusRequester = remember { FocusRequester() }
     val focusTracker = remember { WorkbenchFocusTracker() }
 
@@ -135,9 +149,21 @@ fun DesktopWorkbench(
     var backupInitialAction by remember { mutableStateOf<BackupInitialAction?>(null) }
     var showProviders by remember { mutableStateOf(false) }
     var showAppearance by remember { mutableStateOf(false) }
+    var showImport by remember { mutableStateOf(false) }
+    var pendingImportFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    var pendingImportText by remember { mutableStateOf("") }
+    var generateTargetBank by remember { mutableStateOf<QuestionBank?>(null) }
 
     LaunchedEffect(Unit) { runCatching { rootFocusRequester.requestFocus() } }
     LaunchedEffect(state.bankId) { if (state.bankId >= 0) selectedBankId = state.bankId }
+    LaunchedEffect(externalImportFiles) {
+        if (externalImportFiles.isNotEmpty()) {
+            pendingImportFiles = externalImportFiles
+            pendingImportText = ""
+            showImport = true
+            onExternalImportFilesConsumed()
+        }
+    }
     LaunchedEffect(state.toast) {
         if (state.toast != null) {
             delay(2600)
@@ -169,6 +195,16 @@ fun DesktopWorkbench(
         focusManager.clearFocus()
         runCatching { rootFocusRequester.requestFocus() }
     }
+    val openImportDialog: (List<File>, String) -> Unit = { files, text ->
+        pendingImportFiles = files
+        pendingImportText = text
+        showImport = true
+    }
+    val closeImportDialog: () -> Unit = {
+        showImport = false
+        pendingImportFiles = emptyList()
+        pendingImportText = ""
+    }
 
     val onKeyEvent: (KeyEvent) -> Boolean = { event ->
         if (event.type != KeyEventType.KeyDown) {
@@ -187,6 +223,29 @@ fun DesktopWorkbench(
                 }
                 Key.B -> { leftCollapsed = !leftCollapsed; true }
                 Key.I -> { rightCollapsed = !rightCollapsed; true }
+                Key.V -> {
+                    if (focusTracker.isTextInputFocused) {
+                        false
+                    } else {
+                        resetFocus()
+                        scope.launch {
+                            val payload = withContext(Dispatchers.IO) {
+                                readClipboardPayload(container.storage.importsDir)
+                            }
+                            when (payload) {
+                                is ClipboardPayload.ImageFile -> openImportDialog(listOf(payload.file), "")
+                                is ClipboardPayload.Files -> {
+                                    if (payload.files.isNotEmpty()) openImportDialog(payload.files, "")
+                                }
+                                is ClipboardPayload.Text -> {
+                                    if (payload.text.isNotBlank()) openImportDialog(emptyList(), payload.text)
+                                }
+                                ClipboardPayload.Empty -> Unit
+                            }
+                        }
+                        true
+                    }
+                }
                 else -> false
             }
         } else if (event.key == Key.Escape) {
@@ -242,6 +301,7 @@ fun DesktopWorkbench(
                 onToggleLeft = { leftCollapsed = !leftCollapsed },
                 onToggleRight = { rightCollapsed = !rightCollapsed },
                 onSwitchMode = switchMode,
+                onOpenImport = { openImportDialog(emptyList(), "") },
                 onOpenBackup = {
                     backupInitialAction = null
                     showBackup = true
@@ -270,6 +330,8 @@ fun DesktopWorkbench(
                             backupInitialAction = BackupInitialAction.IMPORT_QBK
                             showBackup = true
                         },
+                        onImportDocument = { openImportDialog(emptyList(), "") },
+                        onGenerateAnswers = { generateTargetBank = it },
                         onBankDeleted = { id ->
                             if (state.bankId == id) {
                                 controller.closeSession()
@@ -381,6 +443,29 @@ fun DesktopWorkbench(
             onDismiss = { showAppearance = false }
         )
     }
+    if (showImport) {
+        ImportDocumentDialog(
+            container = container,
+            initialFiles = pendingImportFiles,
+            onInitialFilesConsumed = { pendingImportFiles = emptyList() },
+            onBankImported = { id ->
+                closeImportDialog()
+                if (id >= 0) {
+                    selectedBankId = id
+                    controller.loadSession(id, activeMode, StudyFilter())
+                }
+            },
+            onDismiss = { closeImportDialog() },
+            initialText = pendingImportText
+        )
+    }
+    generateTargetBank?.let { bank ->
+        GenerateAnswersDialog(
+            container = container,
+            bank = bank,
+            onDismiss = { generateTargetBank = null }
+        )
+    }
 }
 
 @Composable
@@ -397,6 +482,7 @@ private fun WorkbenchTopBar(
     onToggleLeft: () -> Unit,
     onToggleRight: () -> Unit,
     onSwitchMode: (StudyMode) -> Unit,
+    onOpenImport: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenProviders: () -> Unit,
     onOpenAppearance: () -> Unit
@@ -463,6 +549,7 @@ private fun WorkbenchTopBar(
 
         Spacer(Modifier.width(2.dp))
 
+        TopAction(Icons.Filled.UploadFile, "+ 导入文档", onOpenImport)
         TopAction(Icons.Filled.Save, "导入/备份", onOpenBackup)
         TopAction(Icons.Filled.Settings, "AI 模型", onOpenProviders)
         TopAction(Icons.Filled.Palette, "外观主题", onOpenAppearance)

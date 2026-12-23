@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
@@ -33,6 +34,8 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Unarchive
+import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -111,6 +114,8 @@ fun BankTreePane(
     onOpenChapter: (Long, String) -> Unit,
     onImportShua: () -> Unit,
     onImportQbk: () -> Unit,
+    onImportDocument: () -> Unit,
+    onGenerateAnswers: (QuestionBank) -> Unit,
     onBankDeleted: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -276,7 +281,7 @@ fun BankTreePane(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (banks.isEmpty()) "还没有题库\n从下方导入 .shua 或 .qbk" else "没有匹配的题库",
+                    text = if (banks.isEmpty()) "还没有题库\n从下方导入文档，或拖入文件 / 粘贴剪贴板" else "没有匹配的题库",
                     style = MaterialTheme.typography.bodySmall,
                     color = extra.inkFaint,
                     textAlign = TextAlign.Center
@@ -328,6 +333,7 @@ fun BankTreePane(
                                     renameText = row.bank.name
                                 },
                                 onExport = null,
+                                onGenerateAnswers = null,
                                 onDelete = { deleteTarget = row.bank }
                             )
                         }
@@ -372,6 +378,7 @@ fun BankTreePane(
                                         )
                                     }
                                 },
+                                onGenerateAnswers = { onGenerateAnswers(row.bank) },
                                 onDelete = { deleteTarget = row.bank }
                             )
                         }
@@ -420,23 +427,38 @@ fun BankTreePane(
             )
         }
         HorizontalDivider(color = extra.creamLine)
-        Row(
+        Column(
             Modifier.fillMaxWidth().padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            OutlinedButton(
-                onClick = onImportShua,
-                modifier = Modifier.weight(1f).height(34.dp),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            Button(
+                onClick = onImportDocument,
+                modifier = Modifier.fillMaxWidth().height(36.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                shape = RoundedCornerShape(10.dp)
             ) {
-                Text("导入 .shua", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                Icon(Icons.Filled.UploadFile, contentDescription = null, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("+ 导入文档", style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }
-            OutlinedButton(
-                onClick = onImportQbk,
-                modifier = Modifier.weight(1f).height(34.dp),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text("导入 .qbk", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                OutlinedButton(
+                    onClick = onImportShua,
+                    modifier = Modifier.weight(1f).height(34.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                ) {
+                    Text("导入 .shua", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onImportQbk,
+                    modifier = Modifier.weight(1f).height(34.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                ) {
+                    Text("导入 .qbk", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
             }
         }
     }
@@ -526,6 +548,7 @@ private fun BankRowItem(
     onToggleArchive: () -> Unit,
     onRename: () -> Unit,
     onExport: (() -> Unit)?,
+    onGenerateAnswers: (() -> Unit)?,
     onDelete: () -> Unit
 ) {
     val extra = shuaColors
@@ -626,6 +649,16 @@ private fun BankRowItem(
                         onClick = {
                             menuOpen = false
                             onExport()
+                        }
+                    )
+                }
+                if (onGenerateAnswers != null) {
+                    DropdownMenuItem(
+                        text = { Text("AI 补全答案", style = MaterialTheme.typography.bodySmall) },
+                        leadingIcon = { Icon(Icons.Filled.AutoAwesome, null, Modifier.size(15.dp)) },
+                        onClick = {
+                            menuOpen = false
+                            onGenerateAnswers()
                         }
                     )
                 }
