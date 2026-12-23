@@ -225,7 +225,7 @@ fun BankTreePane(
 
     Column(
         modifier
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+            .background(Color.Transparent)
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),

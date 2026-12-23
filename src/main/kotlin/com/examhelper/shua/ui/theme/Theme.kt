@@ -198,8 +198,8 @@ data class ShuaExtraColors(
     val isDark: Boolean,
     // ---- 风格结构与材质 Token ----
     val style: UiStyle = UiStyle.WARM_PAPER,
-    val titleFont: FontFamily = FontFamily.Serif,
-    val bodyFont: FontFamily = FontFamily.SansSerif,
+    val titleFont: FontFamily = AppFonts.NotoSerifWithPagella,
+    val bodyFont: FontFamily = AppFonts.NotoSans,
     val isCustom: Boolean = false,
     val titleWeightBoost: Boolean = false,
     /** true = 顶栏通栏底边线 + 底栏贴底全宽；false = 悬浮卡片顶栏 + 悬浮底栏 */
@@ -438,6 +438,7 @@ private fun buildStyleBundle(
         isDark = dark,
         style = style,
         titleFont = titleFont,
+        bodyFont = AppFonts.NotoSans,
         titleWeightBoost = titleWeightBoost,
         dockedChrome = dockedChrome,
         flatSurface = flatSurface,
@@ -481,7 +482,7 @@ internal fun themeSpec(style: UiStyle, dark: Boolean): ThemeBundle = when (style
                 verdant = Color(0xFF7BC496), verdantSoft = Color(0xFF1A3324),
                 amber = Color(0xFFE0B050), amberSoft = Color(0xFF332914), onTertiaryContainer = Color(0xFFF8E5B8),
                 line = Color(0xFF2E2E2E), lineStrong = Color(0xFF525252),
-                titleFont = FontFamily.Serif, titleWeightBoost = false,
+                titleFont = AppFonts.NotoSerifWithPagella, titleWeightBoost = false,
                 dockedChrome = true, flatSurface = true, useGlass = false,
                 cardRadius = 6.dp, chipRadius = 4.dp, borderWidth = 1.2.dp, topGlowAlpha = 0f,
                 shapes = shapes, shadowAmbient = Color.Transparent, shadowSpot = Color.Transparent
@@ -497,7 +498,7 @@ internal fun themeSpec(style: UiStyle, dark: Boolean): ThemeBundle = when (style
                 verdant = Color(0xFF235D3A), verdantSoft = Color(0xFFE1EFE6),
                 amber = Color(0xFF8A5A00), amberSoft = Color(0xFFF5ECD7), onTertiaryContainer = Color(0xFF422B00),
                 line = Color(0xFFD6D6D6), lineStrong = Color(0xFF262626),
-                titleFont = FontFamily.Serif, titleWeightBoost = false,
+                titleFont = AppFonts.NotoSerifWithPagella, titleWeightBoost = false,
                 dockedChrome = true, flatSurface = true, useGlass = false,
                 cardRadius = 6.dp, chipRadius = 4.dp, borderWidth = 1.2.dp, topGlowAlpha = 0f,
                 shapes = shapes, shadowAmbient = Color.Transparent, shadowSpot = Color.Transparent
@@ -524,7 +525,7 @@ internal fun themeSpec(style: UiStyle, dark: Boolean): ThemeBundle = when (style
                 verdant = Color(0xFF4ADE80), verdantSoft = Color(0xFF153322),
                 amber = Color(0xFFF5B041), amberSoft = Color(0xFF3D2D12), onTertiaryContainer = Color(0xFFFCE6BE),
                 line = Color(0xFF2F333D), lineStrong = Color(0xFF4A5060),
-                titleFont = FontFamily.SansSerif, titleWeightBoost = true,
+                titleFont = AppFonts.NotoSans, titleWeightBoost = true,
                 dockedChrome = true, flatSurface = true, useGlass = false,
                 cardRadius = 4.dp, chipRadius = 2.dp, borderWidth = 1.5.dp, topGlowAlpha = 0f,
                 shapes = shapes, shadowAmbient = Color.Transparent, shadowSpot = Color.Transparent
@@ -540,7 +541,7 @@ internal fun themeSpec(style: UiStyle, dark: Boolean): ThemeBundle = when (style
                 verdant = Color(0xFF15803D), verdantSoft = Color(0xFFDCFCE7),
                 amber = Color(0xFFC27803), amberSoft = Color(0xFFFEF3C7), onTertiaryContainer = Color(0xFF583400),
                 line = Color(0xFFD4D1C7), lineStrong = Color(0xFF1E1E1E),
-                titleFont = FontFamily.SansSerif, titleWeightBoost = true,
+                titleFont = AppFonts.NotoSans, titleWeightBoost = true,
                 dockedChrome = true, flatSurface = true, useGlass = false,
                 cardRadius = 4.dp, chipRadius = 2.dp, borderWidth = 1.5.dp, topGlowAlpha = 0f,
                 shapes = shapes, shadowAmbient = Color.Transparent, shadowSpot = Color.Transparent
@@ -567,7 +568,7 @@ internal fun themeSpec(style: UiStyle, dark: Boolean): ThemeBundle = when (style
                 verdant = Color(0xFF4CC372), verdantSoft = Color(0xFF173623),
                 amber = Color(0xFFF5A623), amberSoft = Color(0xFF3B2B12), onTertiaryContainer = Color(0xFFFCE4BC),
                 line = Color(0xFF272D38), lineStrong = Color(0xFF384050),
-                titleFont = FontFamily.SansSerif, titleWeightBoost = true,
+                titleFont = AppFonts.NotoSans, titleWeightBoost = true,
                 dockedChrome = true, flatSurface = false, useGlass = true,
                 cardRadius = 14.dp, chipRadius = 8.dp, borderWidth = 0.75.dp, topGlowAlpha = 0f,
                 shapes = shapes,
@@ -585,7 +586,7 @@ internal fun themeSpec(style: UiStyle, dark: Boolean): ThemeBundle = when (style
                 verdant = Color(0xFF1E8E3E), verdantSoft = Color(0xFFDCF4E3),
                 amber = Color(0xFFD97706), amberSoft = Color(0xFFFEF0D5), onTertiaryContainer = Color(0xFF5A3100),
                 line = Color(0xFFE5E7EB), lineStrong = Color(0xFFD1D5DB),
-                titleFont = FontFamily.SansSerif, titleWeightBoost = true,
+                titleFont = AppFonts.NotoSans, titleWeightBoost = true,
                 dockedChrome = true, flatSurface = false, useGlass = true,
                 cardRadius = 14.dp, chipRadius = 8.dp, borderWidth = 0.75.dp, topGlowAlpha = 0f,
                 shapes = shapes,
@@ -614,7 +615,7 @@ internal fun themeSpec(style: UiStyle, dark: Boolean): ThemeBundle = when (style
                 verdant = Color(0xFF77BC96), verdantSoft = Color(0xFF1C3628),
                 amber = Color(0xFFD4A54A), amberSoft = Color(0xFF3B2F18), onTertiaryContainer = Color(0xFFF6E6C2),
                 line = Color(0xFF2D3832), lineStrong = Color(0xFF3F4D44),
-                titleFont = FontFamily.Serif, titleWeightBoost = false,
+                titleFont = AppFonts.NotoSerifWithPagella, titleWeightBoost = false,
                 dockedChrome = false, flatSurface = false, useGlass = false,
                 cardRadius = 12.dp, chipRadius = 6.dp, borderWidth = 1.dp, topGlowAlpha = 0.04f,
                 shapes = shapes,
@@ -632,7 +633,7 @@ internal fun themeSpec(style: UiStyle, dark: Boolean): ThemeBundle = when (style
                 verdant = Color(0xFF2E6F4E), verdantSoft = Color(0xFFD9EAE0),
                 amber = Color(0xFFA87923), amberSoft = Color(0xFFF3E7CC), onTertiaryContainer = Color(0xFF4A3309),
                 line = Color(0xFFDFD8C8), lineStrong = Color(0xFFC7BCA4),
-                titleFont = FontFamily.Serif, titleWeightBoost = false,
+                titleFont = AppFonts.NotoSerifWithPagella, titleWeightBoost = false,
                 dockedChrome = false, flatSurface = false, useGlass = false,
                 cardRadius = 12.dp, chipRadius = 6.dp, borderWidth = 1.dp, topGlowAlpha = 0.04f,
                 shapes = shapes,
@@ -661,7 +662,7 @@ internal fun themeSpec(style: UiStyle, dark: Boolean): ThemeBundle = when (style
                 verdant = Color(0xFF5EC2A6), verdantSoft = Color(0xFF193931),
                 amber = Color(0xFFEAB154), amberSoft = Color(0xFF3E2E14), onTertiaryContainer = Color(0xFFFCE6BE),
                 line = Color(0xFF253145), lineStrong = Color(0xFF364660),
-                titleFont = FontFamily.SansSerif, titleWeightBoost = true,
+                titleFont = AppFonts.NotoSans, titleWeightBoost = true,
                 dockedChrome = false, flatSurface = false, useGlass = true,
                 cardRadius = 18.dp, chipRadius = 8.dp, borderWidth = 1.dp, topGlowAlpha = 0.06f,
                 shapes = shapes,
@@ -680,7 +681,7 @@ internal fun themeSpec(style: UiStyle, dark: Boolean): ThemeBundle = when (style
                 verdant = Color(0xFF247A63), verdantSoft = Color(0xFFD8EFE8),
                 amber = Color(0xFFC9821E), amberSoft = Color(0xFFF8EAD2), onTertiaryContainer = Color(0xFF543200),
                 line = Color(0xFFDCE4EE), lineStrong = Color(0xFFC4D2E2),
-                titleFont = FontFamily.SansSerif, titleWeightBoost = true,
+                titleFont = AppFonts.NotoSans, titleWeightBoost = true,
                 dockedChrome = false, flatSurface = false, useGlass = true,
                 cardRadius = 18.dp, chipRadius = 8.dp, borderWidth = 1.dp, topGlowAlpha = 0.06f,
                 shapes = shapes,
@@ -710,7 +711,7 @@ internal fun themeSpec(style: UiStyle, dark: Boolean): ThemeBundle = when (style
                 verdant = Color(0xFF7FD1AE), verdantSoft = Color(0xFF1D3A2F),
                 amber = Color(0xFFF7B977), amberSoft = Color(0xFF3E2D1B), onTertiaryContainer = Color(0xFFFFE5CA),
                 line = Color(0xFF382932), lineStrong = Color(0xFF4E3845),
-                titleFont = FontFamily.SansSerif, titleWeightBoost = true,
+                titleFont = AppFonts.NotoSans, titleWeightBoost = true,
                 dockedChrome = false, flatSurface = false, useGlass = true,
                 cardRadius = 22.dp, chipRadius = 10.dp, borderWidth = 1.dp, topGlowAlpha = 0.08f,
                 shapes = shapes,
@@ -729,7 +730,7 @@ internal fun themeSpec(style: UiStyle, dark: Boolean): ThemeBundle = when (style
                 verdant = Color(0xFF3F8C6E), verdantSoft = Color(0xFFDEF2EA),
                 amber = Color(0xFFDE8B3D), amberSoft = Color(0xFFFCEBD8), onTertiaryContainer = Color(0xFF5D340C),
                 line = Color(0xFFF6DFE7), lineStrong = Color(0xFFEAC7D4),
-                titleFont = FontFamily.SansSerif, titleWeightBoost = true,
+                titleFont = AppFonts.NotoSans, titleWeightBoost = true,
                 dockedChrome = false, flatSurface = false, useGlass = true,
                 cardRadius = 22.dp, chipRadius = 10.dp, borderWidth = 1.dp, topGlowAlpha = 0.09f,
                 shapes = shapes,
@@ -759,7 +760,7 @@ internal fun themeSpec(style: UiStyle, dark: Boolean): ThemeBundle = when (style
                 verdant = Color(0xFF83C78F), verdantSoft = Color(0xFF1F3824),
                 amber = Color(0xFFEFA546), amberSoft = Color(0xFF412D13), onTertiaryContainer = Color(0xFFFFE4C2),
                 line = Color(0xFF392F22), lineStrong = Color(0xFF4F412F),
-                titleFont = FontFamily.SansSerif, titleWeightBoost = true,
+                titleFont = AppFonts.NotoSans, titleWeightBoost = true,
                 dockedChrome = false, flatSurface = false, useGlass = true,
                 cardRadius = 24.dp, chipRadius = 12.dp, borderWidth = 1.dp, topGlowAlpha = 0.08f,
                 shapes = shapes,
@@ -778,7 +779,7 @@ internal fun themeSpec(style: UiStyle, dark: Boolean): ThemeBundle = when (style
                 verdant = Color(0xFF4C8E5B), verdantSoft = Color(0xFFE0F2E3),
                 amber = Color(0xFFD98720), amberSoft = Color(0xFFFFEBC7), onTertiaryContainer = Color(0xFF5A3300),
                 line = Color(0xFFF4E6C9), lineStrong = Color(0xFFE7D0A5),
-                titleFont = FontFamily.SansSerif, titleWeightBoost = true,
+                titleFont = AppFonts.NotoSans, titleWeightBoost = true,
                 dockedChrome = false, flatSurface = false, useGlass = true,
                 cardRadius = 24.dp, chipRadius = 12.dp, borderWidth = 1.dp, topGlowAlpha = 0.09f,
                 shapes = shapes,
@@ -797,7 +798,7 @@ val shuaColors: ShuaExtraColors
     @Composable get() = LocalShuaColors.current
 
 // ---- 排版：按风格切换衬线/无衬线标题 / 无衬线正文 / 等宽数据 ----
-private val SansFamily = FontFamily.SansSerif
+private val SansFamily = AppFonts.NotoSans
 private val MonoFamily = FontFamily.Monospace
 
 private fun titleTextStyle(
@@ -923,9 +924,16 @@ fun ShuaTheme(
     } else {
         themeSpec(uiStyle, dark)
     }
+    val resolvedScheme = bundle.colorScheme.copy(
+        primary = androidx.compose.animation.animateColorAsState(bundle.colorScheme.primary, androidx.compose.animation.core.tween(280), label = "cPrimary").value,
+        background = androidx.compose.animation.animateColorAsState(bundle.colorScheme.background, androidx.compose.animation.core.tween(320), label = "cBg").value,
+        surface = androidx.compose.animation.animateColorAsState(bundle.colorScheme.surface, androidx.compose.animation.core.tween(280), label = "cSurface").value,
+        onSurface = androidx.compose.animation.animateColorAsState(bundle.colorScheme.onSurface, androidx.compose.animation.core.tween(240), label = "cOnSurface").value,
+        surfaceVariant = androidx.compose.animation.animateColorAsState(bundle.colorScheme.surfaceVariant, androidx.compose.animation.core.tween(280), label = "cSurfaceVar").value
+    )
     CompositionLocalProvider(LocalShuaColors provides bundle.extra) {
         MaterialTheme(
-            colorScheme = bundle.colorScheme,
+            colorScheme = resolvedScheme,
             typography = shuaTypography(
                 titleFont = bundle.extra.titleFont,
                 bodyFont = bundle.extra.bodyFont,
@@ -934,7 +942,7 @@ fun ShuaTheme(
             shapes = bundle.shapes
         ) {
             CompositionLocalProvider(
-                androidx.compose.material3.LocalContentColor provides bundle.colorScheme.onSurface,
+                androidx.compose.material3.LocalContentColor provides resolvedScheme.onSurface,
                 content = content
             )
         }

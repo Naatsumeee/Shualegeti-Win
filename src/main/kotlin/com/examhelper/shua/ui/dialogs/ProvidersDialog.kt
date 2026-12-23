@@ -70,9 +70,11 @@ private enum class ProviderTemplate(
     val label: String,
     val providerName: String,
     val baseUrl: String,
-    val model: String
+    val model: String,
+    val openCodeHeaderEnabled: Boolean = false
 ) {
-    DEEPSEEK("DeepSeek", "DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat"),
+    DEEPSEEK("DeepSeek", "DeepSeek", "https://api.deepseek.com", "deepseek-chat"),
+    OPENCODE("OpenCode", "OpenCode Go", "https://opencode.ai/zen/go/v1", "deepseek-v4.1-flash", openCodeHeaderEnabled = true),
     OPENAI("OpenAI", "OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
     OPENROUTER("OpenRouter", "OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini"),
     CUSTOM("自定义", "自定义模型", "", "")
@@ -86,6 +88,8 @@ private data class ProviderDraft(
     val model: String = "",
     val enabled: Boolean = true,
     val isPrimary: Boolean = false,
+    val openCodeHeaderEnabled: Boolean = false,
+    val openCodeUserAgent: String = "",
     val requestParamsJson: String = ""
 )
 
@@ -97,6 +101,8 @@ private fun LlmProvider.toDraft(): ProviderDraft = ProviderDraft(
     model = model,
     enabled = enabled,
     isPrimary = isPrimary,
+    openCodeHeaderEnabled = openCodeHeaderEnabled,
+    openCodeUserAgent = openCodeUserAgent.orEmpty(),
     requestParamsJson = requestParamsJson.orEmpty()
 )
 
@@ -109,6 +115,8 @@ private fun ProviderDraft.toEntity(existing: LlmProvider?): LlmProvider {
         model = model.trim(),
         enabled = enabled,
         isPrimary = isPrimary,
+        openCodeHeaderEnabled = openCodeHeaderEnabled,
+        openCodeUserAgent = openCodeUserAgent.trim().takeIf { it.isNotEmpty() },
         requestParamsJson = requestParamsJson.trim().takeIf { it.isNotEmpty() }
     )
 }
@@ -198,6 +206,7 @@ fun ProvidersDialog(
             baseUrl = template.baseUrl,
             apiKey = if (current.id == 0L || current.apiKey.isBlank()) current.apiKey else "",
             model = template.model,
+            openCodeHeaderEnabled = template.openCodeHeaderEnabled,
             requestParamsJson = if (template.model.isNotBlank()) {
                 LlmClient.defaultRequestParamsTemplate(template.model)
             } else {
@@ -473,6 +482,7 @@ fun ProvidersDialog(
                                                 modifier = Modifier.weight(1f)
                                             )
                                             if (provider.isPrimary) SemanticChip("主部", ChipTone.Brand)
+                                            if (provider.openCodeHeaderEnabled) SemanticChip("OpenCode", ChipTone.Neutral)
                                             if (!provider.enabled) SemanticChip("停用", ChipTone.Neutral)
                                         }
                                         Text(
@@ -663,6 +673,46 @@ fun ProvidersDialog(
                                                 paramsError,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    }
+
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Switch(
+                                                checked = current.openCodeHeaderEnabled,
+                                                onCheckedChange = { draft = current.copy(openCodeHeaderEnabled = it) }
+                                            )
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    "启用 OpenCode 请求头",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    "开启后自动附加 User-Agent 与 x-opencode-session 会话头。",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = extra.inkFaint
+                                                )
+                                            }
+                                            if (current.openCodeHeaderEnabled) {
+                                                SemanticChip("OpenCode", ChipTone.Brand)
+                                            }
+                                        }
+                                        if (current.openCodeHeaderEnabled) {
+                                            OutlinedTextField(
+                                                value = current.openCodeUserAgent,
+                                                onValueChange = { draft = current.copy(openCodeUserAgent = it.take(160)) },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                label = { Text("OpenCode User-Agent（可选）") },
+                                                placeholder = { Text(LlmClient.DEFAULT_OPENCODE_USER_AGENT) },
+                                                singleLine = true,
+                                                textStyle = monoStyle(12.sp),
+                                                shape = RoundedCornerShape(12.dp)
                                             )
                                         }
                                     }

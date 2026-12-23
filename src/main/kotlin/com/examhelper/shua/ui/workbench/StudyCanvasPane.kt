@@ -1,8 +1,14 @@
 package com.examhelper.shua.ui.workbench
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -86,6 +92,7 @@ import com.examhelper.shua.ui.theme.Latex
 import com.examhelper.shua.ui.theme.PaperCard
 import com.examhelper.shua.ui.theme.QuestionNumberBadge
 import com.examhelper.shua.ui.theme.SemanticChip
+import com.examhelper.shua.ui.theme.ShuaMotion
 import com.examhelper.shua.ui.theme.monoStyle
 import com.examhelper.shua.ui.theme.serifTitle
 import com.examhelper.shua.ui.theme.shuaColors
@@ -107,17 +114,39 @@ fun StudyCanvasPane(
     var confettiMilestone by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(state.streakMilestone) { confettiMilestone = state.streakMilestone }
 
-    Box(modifier.background(MaterialTheme.colorScheme.background)) {
-        when {
-            state.loading -> LoadingView()
-            state.session == null -> OnboardingView(onImportShua, onImportQbk)
-            state.session?.finished == true -> FinishedView(state, controller)
-            state.session?.question == null -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("这个筛选条件下没有题目", style = MaterialTheme.typography.bodyMedium, color = extra.inkFaint)
+    Box(modifier.background(Color.Transparent)) {
+        val currentKey = when {
+            state.loading -> "loading"
+            state.session == null -> "welcome"
+            state.session?.finished == true -> "finished"
+            state.session?.question == null -> "empty"
+            else -> "q-${state.session?.question?.id}"
+        }
+        AnimatedContent(
+            targetState = currentKey,
+            transitionSpec = {
+                val dir = state.lastNavigationDirection
+                if (targetState.startsWith("q-") && initialState.startsWith("q-") && dir != 0) {
+                    (slideInHorizontally(ShuaMotion.snappySpring()) { width -> dir * (width / 5) } + fadeIn(tween(180))) togetherWith
+                        (slideOutHorizontally(tween(140)) { width -> -dir * (width / 7) } + fadeOut(tween(120)))
+                } else {
+                    fadeIn(tween(220)) togetherWith fadeOut(tween(140))
                 }
+            },
+            label = "studyCanvasTransition",
+            modifier = Modifier.fillMaxSize()
+        ) { key ->
+            when {
+                key == "loading" -> LoadingView()
+                key == "welcome" -> OnboardingView(onImportShua, onImportQbk)
+                key == "finished" -> FinishedView(state, controller)
+                key == "empty" -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("这个筛选条件下没有题目", style = MaterialTheme.typography.bodyMedium, color = extra.inkFaint)
+                    }
+                }
+                else -> QuestionView(container, controller, state, focusTracker)
             }
-            else -> QuestionView(container, controller, state, focusTracker)
         }
 
         val milestone = confettiMilestone

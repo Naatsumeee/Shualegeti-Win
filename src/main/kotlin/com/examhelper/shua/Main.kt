@@ -18,6 +18,8 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.examhelper.shua.ui.platform.installWindowFileDropTarget
 import com.examhelper.shua.ui.study.StudyController
+import com.examhelper.shua.ui.theme.AppFonts
+import com.examhelper.shua.ui.theme.AuroraGlassBackdrop
 import com.examhelper.shua.ui.theme.ShuaTheme
 import com.examhelper.shua.ui.theme.ThemeWallpaperLayer
 import com.examhelper.shua.ui.workbench.DesktopWorkbench
@@ -51,11 +53,11 @@ private fun runSmokeTest() {
     val container = AppContainer()
     try {
         val banks = runBlocking { container.db.bankDao().observeAll().first() }
-        KATEX_FONT_FILES.forEach { name ->
-            val stream = Thread.currentThread().contextClassLoader.getResourceAsStream("fonts/$name")
-                ?: error("缺少 KaTeX 字体资源 fonts/$name")
+        (KATEX_FONT_FILES.map { "fonts/$it" } + AppFonts.BUNDLED_FONT_FILES).forEach { path ->
+            val stream = Thread.currentThread().contextClassLoader.getResourceAsStream(path)
+                ?: error("缺少字体资源 $path")
             val size = stream.use { it.readBytes().size }
-            check(size > 1024) { "KaTeX 字体 resources 过小：fonts/$name ($size bytes)" }
+            check(size > 1024) { "字体资源过小：$path ($size bytes)" }
         }
         println("SMOKE_TEST_OK banks=${banks.size}")
     } catch (e: Throwable) {
@@ -133,7 +135,7 @@ private fun runDesktopApp() {
                 customTheme = customTheme,
                 customFontFamily = customFontFamily
             ) {
-                Box(Modifier.fillMaxSize()) {
+                AuroraGlassBackdrop(Modifier.fillMaxSize()) {
                     ThemeWallpaperLayer(
                         imageFile = wallpaperFile,
                         alpha = customTheme?.backgroundAlpha ?: 0.22f,

@@ -33,6 +33,18 @@ class ThemeAndKatexTest {
     )
 
     @Test
+    fun allBundledAppFontsExistAndInstantiate() {
+        val loader = ThemeAndKatexTest::class.java.classLoader
+        com.examhelper.shua.ui.theme.AppFonts.BUNDLED_FONT_FILES.forEach { path ->
+            val bytes = loader.getResourceAsStream(path)?.use { it.readBytes() }
+            assertNotNull(bytes, "缺少内置字体资源: $path")
+            assertTrue(bytes.size > 50_000, "字体资源异常过小: $path (${bytes.size})")
+        }
+        assertNotNull(com.examhelper.shua.ui.theme.AppFonts.NotoSans)
+        assertNotNull(com.examhelper.shua.ui.theme.AppFonts.NotoSerifWithPagella)
+    }
+
+    @Test
     fun allKatexFontResourcesExistAndAreNonEmpty() {
         katexFonts.forEach { name ->
             val stream = javaClass.classLoader.getResourceAsStream("fonts/$name")

@@ -1,5 +1,15 @@
 package com.examhelper.shua.ui.workbench
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -82,6 +92,8 @@ import com.examhelper.shua.ui.platform.ClipboardPayload
 import com.examhelper.shua.ui.platform.readClipboardPayload
 import com.examhelper.shua.ui.settings.AppearanceWorkbenchDialog
 import com.examhelper.shua.ui.study.StudyController
+import com.examhelper.shua.ui.theme.FrostedGlassPanel
+import com.examhelper.shua.ui.theme.ShuaMotion
 import com.examhelper.shua.ui.theme.shuaColors
 import com.examhelper.shua.ui.theme.serifTitle
 import kotlinx.coroutines.Dispatchers
@@ -138,6 +150,7 @@ fun DesktopWorkbench(
     val rootFocusRequester = remember { FocusRequester() }
     val focusTracker = remember { WorkbenchFocusTracker() }
 
+    var destination by remember { mutableStateOf(WorkbenchDestination.STUDY) }
     var leftCollapsed by remember { mutableStateOf(false) }
     var rightCollapsed by remember { mutableStateOf(false) }
     var leftWidthDp by remember { mutableFloatStateOf(260f) }
@@ -282,25 +295,18 @@ fun DesktopWorkbench(
     Box(
         modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color.Transparent)
             .focusRequester(rootFocusRequester)
             .onPreviewKeyEvent(onKeyEvent)
             .focusable()
     ) {
-        Column(Modifier.fillMaxSize()) {
-            WorkbenchTopBar(
-                bankName = state.bankName,
-                chapter = state.filter.chapters.singleOrNull(),
-                mode = activeMode,
-                hasActiveBank = activeBankId != null,
-                correctStreak = state.correctStreak,
-                streakPaused = state.streakPaused,
-                shieldReady = state.streakShieldReady,
-                leftCollapsed = leftCollapsed,
-                rightCollapsed = rightCollapsed,
-                onToggleLeft = { leftCollapsed = !leftCollapsed },
-                onToggleRight = { rightCollapsed = !rightCollapsed },
-                onSwitchMode = switchMode,
+        Row(Modifier.fillMaxSize()) {
+            DesktopActivityBar(
+                active = destination,
+                onSelect = { destination = it },
+                onOpenPomodoro = {
+                    // M4 将替换为桌面番茄钟弹窗与悬浮球控制器
+                },
                 onOpenImport = { openImportDialog(emptyList(), "") },
                 onOpenBackup = {
                     backupInitialAction = null
@@ -309,78 +315,171 @@ fun DesktopWorkbench(
                 onOpenProviders = { showProviders = true },
                 onOpenAppearance = { showAppearance = true }
             )
-            HorizontalDivider(color = shuaColors.creamLine, thickness = 1.dp)
 
-            Row(Modifier.fillMaxWidth().weight(1f)) {
-                if (!leftCollapsed) {
-                    BankTreePane(
-                        container = container,
-                        banks = banks,
-                        selectedBankId = selectedBankId,
-                        activeBankId = state.bankId.takeIf { it >= 0 },
-                        activeChapter = state.filter.chapters.singleOrNull(),
-                        focusTracker = focusTracker,
-                        onOpenBank = openBank,
-                        onOpenChapter = openChapter,
-                        onImportShua = {
-                            backupInitialAction = BackupInitialAction.IMPORT_SHUA
-                            showBackup = true
-                        },
-                        onImportQbk = {
-                            backupInitialAction = BackupInitialAction.IMPORT_QBK
-                            showBackup = true
-                        },
-                        onImportDocument = { openImportDialog(emptyList(), "") },
-                        onGenerateAnswers = { generateTargetBank = it },
-                        onBankDeleted = { id ->
-                            if (state.bankId == id) {
-                                controller.closeSession()
-                                selectedBankId = null
+            AnimatedContent(
+                targetState = destination,
+                transitionSpec = {
+                    (fadeIn(tween(220)) + slideInVertically(ShuaMotion.gentleSpring()) { it / 28 }) togetherWith
+                        (fadeOut(tween(150)) + slideOutVertically(tween(150)) { -it / 36 })
+                },
+                label = "workbenchDestination",
+                modifier = Modifier.weight(1f).fillMaxHeight()
+            ) { currentDest ->
+                if (currentDest != WorkbenchDestination.STUDY) {
+                    Box(Modifier.fillMaxSize().padding(12.dp)) {
+                        FrostedGlassPanel(Modifier.fillMaxSize(), elevation = 12.dp) {
+                            Column(
+                                Modifier.align(Alignment.Center).padding(28.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = currentDest.icon,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                                Text(
+                                    "${currentDest.label} 模块即将挂载",
+                                    style = serifTitle(20.sp, FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    "毛玻璃导航框架与过渡动画已就绪，下一阶段接入完整功能。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = shuaColors.inkSoft
+                                )
                             }
-                        },
-                        modifier = Modifier.width(leftWidthDp.dp).fillMaxHeight()
-                    )
-                    VerticalSplitter(
-                        onDrag = { dx ->
-                            leftWidthDp = (leftWidthDp + dx / density.density).coerceIn(200f, 400f)
                         }
-                    )
-                }
+                    }
+                } else {
+                    Column(Modifier.fillMaxSize()) {
+                        WorkbenchTopBar(
+                            bankName = state.bankName,
+                            chapter = state.filter.chapters.singleOrNull(),
+                            mode = activeMode,
+                            hasActiveBank = activeBankId != null,
+                            correctStreak = state.correctStreak,
+                            streakPaused = state.streakPaused,
+                            shieldReady = state.streakShieldReady,
+                            leftCollapsed = leftCollapsed,
+                            rightCollapsed = rightCollapsed,
+                            onToggleLeft = { leftCollapsed = !leftCollapsed },
+                            onToggleRight = { rightCollapsed = !rightCollapsed },
+                            onSwitchMode = switchMode,
+                            onOpenImport = { openImportDialog(emptyList(), "") },
+                            onOpenBackup = {
+                                backupInitialAction = null
+                                showBackup = true
+                            },
+                            onOpenProviders = { showProviders = true },
+                            onOpenAppearance = { showAppearance = true }
+                        )
 
-                StudyCanvasPane(
-                    container = container,
-                    controller = controller,
-                    state = state,
-                    focusTracker = focusTracker,
-                    onImportShua = {
-                        backupInitialAction = BackupInitialAction.IMPORT_SHUA
-                        showBackup = true
-                    },
-                    onImportQbk = {
-                        backupInitialAction = BackupInitialAction.IMPORT_QBK
-                        showBackup = true
-                    },
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                )
+                        Row(Modifier.fillMaxWidth().weight(1f).padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = 4.dp)) {
+                            AnimatedVisibility(
+                                visible = !leftCollapsed,
+                                enter = expandHorizontally(ShuaMotion.gentleSpring()) + fadeIn(tween(200)),
+                                exit = shrinkHorizontally(ShuaMotion.gentleSpring()) + fadeOut(tween(150))
+                            ) {
+                                Row(Modifier.fillMaxHeight()) {
+                                    FrostedGlassPanel(
+                                        shape = RoundedCornerShape(16.dp),
+                                        elevation = 10.dp,
+                                        modifier = Modifier.width(leftWidthDp.dp).fillMaxHeight()
+                                    ) {
+                                        BankTreePane(
+                                            container = container,
+                                            banks = banks,
+                                            selectedBankId = selectedBankId,
+                                            activeBankId = state.bankId.takeIf { it >= 0 },
+                                            activeChapter = state.filter.chapters.singleOrNull(),
+                                            focusTracker = focusTracker,
+                                            onOpenBank = openBank,
+                                            onOpenChapter = openChapter,
+                                            onImportShua = {
+                                                backupInitialAction = BackupInitialAction.IMPORT_SHUA
+                                                showBackup = true
+                                            },
+                                            onImportQbk = {
+                                                backupInitialAction = BackupInitialAction.IMPORT_QBK
+                                                showBackup = true
+                                            },
+                                            onImportDocument = { openImportDialog(emptyList(), "") },
+                                            onGenerateAnswers = { generateTargetBank = it },
+                                            onBankDeleted = { id ->
+                                                if (state.bankId == id) {
+                                                    controller.closeSession()
+                                                    selectedBankId = null
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    VerticalSplitter(
+                                        onDrag = { dx ->
+                                            leftWidthDp = (leftWidthDp + dx / density.density).coerceIn(200f, 400f)
+                                        }
+                                    )
+                                }
+                            }
 
-                if (!rightCollapsed) {
-                    VerticalSplitter(
-                        onDrag = { dx ->
-                            rightWidthDp = (rightWidthDp - dx / density.density).coerceIn(300f, 560f)
+                            FrostedGlassPanel(
+                                shape = RoundedCornerShape(16.dp),
+                                elevation = 12.dp,
+                                alphaScale = 0.90f,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            ) {
+                                StudyCanvasPane(
+                                    container = container,
+                                    controller = controller,
+                                    state = state,
+                                    focusTracker = focusTracker,
+                                    onImportShua = {
+                                        backupInitialAction = BackupInitialAction.IMPORT_SHUA
+                                        showBackup = true
+                                    },
+                                    onImportQbk = {
+                                        backupInitialAction = BackupInitialAction.IMPORT_QBK
+                                        showBackup = true
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+
+                            AnimatedVisibility(
+                                visible = !rightCollapsed,
+                                enter = expandHorizontally(ShuaMotion.gentleSpring()) + fadeIn(tween(200)),
+                                exit = shrinkHorizontally(ShuaMotion.gentleSpring()) + fadeOut(tween(150))
+                            ) {
+                                Row(Modifier.fillMaxHeight()) {
+                                    VerticalSplitter(
+                                        onDrag = { dx ->
+                                            rightWidthDp = (rightWidthDp - dx / density.density).coerceIn(300f, 560f)
+                                        }
+                                    )
+                                    FrostedGlassPanel(
+                                        shape = RoundedCornerShape(16.dp),
+                                        elevation = 10.dp,
+                                        modifier = Modifier.width(rightWidthDp.dp).fillMaxHeight()
+                                    ) {
+                                        InspectorPane(
+                                            controller = controller,
+                                            state = state,
+                                            selectedTab = inspectorTab,
+                                            onSelectTab = {
+                                                resetFocus()
+                                                inspectorTab = it
+                                            },
+                                            askFocusSignal = askFocusSignal,
+                                            focusTracker = focusTracker,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    )
-                    InspectorPane(
-                        controller = controller,
-                        state = state,
-                        selectedTab = inspectorTab,
-                        onSelectTab = {
-                            resetFocus()
-                            inspectorTab = it
-                        },
-                        askFocusSignal = askFocusSignal,
-                        focusTracker = focusTracker,
-                        modifier = Modifier.width(rightWidthDp.dp).fillMaxHeight()
-                    )
+                    }
                 }
             }
         }

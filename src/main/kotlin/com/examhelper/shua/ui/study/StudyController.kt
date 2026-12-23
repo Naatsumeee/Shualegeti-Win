@@ -48,7 +48,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 data class StudyUiState(
-    val loading: Boolean = true,
+    val loading: Boolean = false,
     val bankId: Long = -1L,
     val bankName: String = "",
     val mode: StudyMode = StudyMode.STANDARD,
@@ -84,6 +84,7 @@ data class StudyUiState(
     val streakShieldReady: Boolean = false,
     val streakRewardEnabled: Boolean = true,
     val notes: List<QuestionNote> = emptyList(),
+    val lastNavigationDirection: Int = 0,
     val toast: String? = null
 )
 
@@ -502,6 +503,11 @@ class StudyController(
         flushDuration()
         deepJob?.cancel()
         deepJob = null
+        val direction = when {
+            target > cursor -> +1
+            target < cursor -> -1
+            else -> 0
+        }
         cursor = target
         questionShownAt = clock()
         val curSession = _state.value.session ?: return
@@ -547,6 +553,7 @@ class StudyController(
             wrongQuestionIds = wrongIds(),
             queueQuestionIds = queue.map { it.id },
             streakMilestone = null,
+            lastNavigationDirection = direction,
             notes = newQ?.let { JsonCodec.decodeNotes(it.notesJson) }.orEmpty()
         )
         scope.launch {

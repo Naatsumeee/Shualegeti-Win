@@ -1,5 +1,12 @@
 package com.examhelper.shua.ui.workbench
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -86,7 +93,7 @@ fun InspectorPane(
 ) {
     val extra = shuaColors
     Column(
-        modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+        modifier.background(Color.Transparent)
     ) {
         Row(
             Modifier.fillMaxWidth().height(42.dp).padding(horizontal = 8.dp),
@@ -132,11 +139,21 @@ fun InspectorPane(
         }
         HorizontalDivider(color = extra.creamLine)
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            when (selectedTab) {
-                InspectorTab.ANALYSIS -> AnalysisTab(controller, state)
-                InspectorTab.NOTES -> NotesTab(controller, state, focusTracker)
-                InspectorTab.ASK -> AskTab(controller, state, askFocusSignal, focusTracker)
-                InspectorTab.SHEET -> AnswerSheetTab(controller, state)
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    val dir = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                    (slideInHorizontally(tween(200)) { dir * (it / 8) } + fadeIn(tween(180))) togetherWith
+                        (slideOutHorizontally(tween(140)) { -dir * (it / 10) } + fadeOut(tween(120)))
+                },
+                label = "inspectorTabContent"
+            ) { tab ->
+                when (tab) {
+                    InspectorTab.ANALYSIS -> AnalysisTab(controller, state)
+                    InspectorTab.NOTES -> NotesTab(controller, state, focusTracker)
+                    InspectorTab.ASK -> AskTab(controller, state, askFocusSignal, focusTracker)
+                    InspectorTab.SHEET -> AnswerSheetTab(controller, state)
+                }
             }
         }
     }

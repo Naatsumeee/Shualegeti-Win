@@ -69,12 +69,14 @@ import com.examhelper.shua.data.db.QuestionBank
 import com.examhelper.shua.data.db.QuestionType
 import com.examhelper.shua.data.importjob.ImportJobPreview
 import com.examhelper.shua.data.importjob.ImportOptions
+import com.examhelper.shua.data.model.BankJsonImport
 import com.examhelper.shua.data.model.ParsedQuestion
 import com.examhelper.shua.data.parse.FailedChunk
 import com.examhelper.shua.ui.platform.ClipboardPayload
 import com.examhelper.shua.ui.platform.DesktopFileDialogs
 import com.examhelper.shua.ui.platform.readClipboardPayload
 import com.examhelper.shua.ui.theme.ChipTone
+import com.examhelper.shua.ui.theme.FrostedDialog
 import com.examhelper.shua.ui.theme.GlassIconButton
 import com.examhelper.shua.ui.theme.Latex
 import com.examhelper.shua.ui.theme.PaperCard
@@ -82,6 +84,8 @@ import com.examhelper.shua.ui.theme.SemanticChip
 import com.examhelper.shua.ui.theme.monoStyle
 import com.examhelper.shua.ui.theme.serifTitle
 import com.examhelper.shua.ui.theme.shuaColors
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -90,8 +94,24 @@ import java.io.File
 private val IMPORT_EXTENSIONS = listOf(
     "pdf", "docx", "doc", "pptx", "ppt",
     "md", "markdown", "txt",
+    "json", "qbk", "shua", "kbk",
     "png", "jpg", "jpeg", "webp", "bmp", "gif", "heic", "heif", "avif"
 )
+
+private val FAST_PATH_EXTENSIONS = setOf("json", "qbk", "shua", "kbk")
+
+private const val FORMAT_PROMPT_TEMPLATE = """请将下面的题目整理为「刷了个题」标准 JSON 数组格式，仅输出 JSON：
+[
+  {
+    "chapter": "章节名",
+    "type": "SINGLE",
+    "stem": "题干",
+    "options": [{"label": "A", "text": "选项A"}, {"label": "B", "text": "选项B"}],
+    "answer": "A",
+    "analysis": "解析"
+  }
+]
+type 可选：SINGLE / MULTIPLE / JUDGE / FILL / SHORT_ANSWER / TERM。"""
 
 private val ACTIVE_IMPORT_STAGES = setOf("QUEUED", "INGEST", "PARSE")
 private val RESUMABLE_IMPORT_STAGES = setOf("CANCELED", "FAILED")
@@ -144,20 +164,67 @@ fun ImportDocumentDialog(
         busy = true
         error = null
         status = null
-        val result = withContext(Dispatchers.IO) {
-            runCatching { container.importRunner.enqueueFiles(valid, currentOptions()) }
+        val fastPath = valid.filter { it.extension.lowercase() in FAST_PATH_EXTENSIONS }
+        val pipelineFiles = valid.filterNot { it.extension.lowercase() in FAST_PATH_EXTENSIONS }
+        val notes = mutableListOf<String>()
+        var importedBankId: Long? = null
+
+        for (file in fastPath) {
+            val ext = file.extension.lowercase()
+            when (ext) {
+                "json" -> {
+                    val res = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val parsed = BankJsonImport.parse(
+                                raw = file.readText(Charsets.UTF_8),
+                                fallbackName = bankName.trim().ifBlank { file.nameWithoutExtension }
+                            )
+                            val renamed = if (bankName.trim().isNotBlank()) parsed.copy(name = bankName.trim()) else parsed
+                            container.bankRepo.importBankFile(renamed)
+                        }
+                    }
+                    res.onSuccess { bid ->
+                        importedBankId = bid
+                        notes += "JSON 极速入库：${file.name}"
+                    }.onFailure {
+                        error = "JSON 导入失败（${file.name}）：${it.message?.take(140) ?: "格式无效"}"
+                    }
+                }
+                "qbk" -> {
+                    val res = withContext(Dispatchers.IO) {
+                        runCatching { container.localDataRepo.importShuaPackageBytes(file.readBytes()) }
+                    }
+                    res.onSuccess {
+                        notes += "QBK 极速入库：${file.name}"
+                    }.onFailure {
+                        error = "QBK 导入失败（${file.name}）：${it.message?.take(140) ?: "格式无效"}"
+                    }
+                }
+                "shua" -> {
+                    notes += "检测到全量备份 ${file.name}，请点击左栏「备份与互通」预览并恢复"
+                }
+                "kbk" -> {
+                    notes += "检测到知识库包 ${file.name}，请到「知识库」视图导入"
+                }
+            }
+        }
+
+        if (pipelineFiles.isNotEmpty()) {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { container.importRunner.enqueueFiles(pipelineFiles, currentOptions()) }
+            }
+            result.onSuccess { ids ->
+                notes += "已加入解析队列（${ids.size} 个任务）"
+            }.onFailure { throwable ->
+                error = "加入导入队列失败：${throwable.message?.take(160) ?: "未知错误"}"
+            }
         }
         busy = false
-        return result.fold(
-            onSuccess = { ids ->
-                status = "已加入导入队列（${ids.size} 个任务）"
-                true
-            },
-            onFailure = { throwable ->
-                error = "加入导入队列失败：${throwable.message?.take(160) ?: "未知错误"}"
-                false
-            }
-        )
+        if (notes.isNotEmpty()) status = notes.joinToString("；")
+        if (importedBankId != null && pipelineFiles.isEmpty()) {
+            onBankImported(importedBankId!!)
+        }
+        return notes.isNotEmpty()
     }
 
     fun pickFiles() {
