@@ -3,9 +3,14 @@ package com.examhelper.shua
 import com.examhelper.shua.data.db.AppDatabase
 import com.examhelper.shua.data.generate.DesktopGenerateRunner
 import com.examhelper.shua.data.importjob.DesktopImportRunner
+import com.examhelper.shua.data.knowledge.DesktopAiPracticeRunner
+import com.examhelper.shua.data.knowledge.DesktopKnowledgeBuilder
 import com.examhelper.shua.data.llm.LlmClient
 import com.examhelper.shua.data.ocr.OnnxRapidOcrEngine
+import com.examhelper.shua.data.pdf.DesktopPdfExporter
+import com.examhelper.shua.data.repo.AiPracticeRepository
 import com.examhelper.shua.data.repo.BankRepository
+import com.examhelper.shua.data.repo.KnowledgeRepository
 import com.examhelper.shua.data.repo.LocalDataRepository
 import com.examhelper.shua.data.repo.StudyRepository
 import com.examhelper.shua.data.settings.SettingsStore
@@ -28,6 +33,9 @@ class AppContainer(rootDir: File = AppPaths.defaultRootDir()) : Closeable {
     val llmClient: LlmClient = LlmClient()
     val bankRepo: BankRepository = BankRepository(db, imageStore = imageStore)
     val studyRepo: StudyRepository = StudyRepository(db, bankRepo = bankRepo)
+    val knowledgeRepo: KnowledgeRepository = KnowledgeRepository(db)
+    val aiPracticeRepo: AiPracticeRepository = AiPracticeRepository(db)
+    val pdfExporter: DesktopPdfExporter = DesktopPdfExporter()
     val localDataRepo: LocalDataRepository = LocalDataRepository(
         db = db,
         bankRepo = bankRepo,
@@ -69,7 +77,33 @@ class AppContainer(rootDir: File = AppPaths.defaultRootDir()) : Closeable {
     }
     val generateRunner: DesktopGenerateRunner by generateRunnerLazy
 
+    private val knowledgeBuilderLazy = lazy {
+        DesktopKnowledgeBuilder(
+            db = db,
+            knowledgeRepo = knowledgeRepo,
+            llmClient = llmClient,
+            settings = settings,
+            storage = storage,
+            ocrProviderFactory = { ocrEngine }
+        )
+    }
+    val knowledgeBuilder: DesktopKnowledgeBuilder by knowledgeBuilderLazy
+
+    private val aiPracticeRunnerLazy = lazy {
+        DesktopAiPracticeRunner(
+            db = db,
+            bankRepo = bankRepo,
+            knowledgeRepo = knowledgeRepo,
+            llmClient = llmClient,
+            storage = storage,
+            ocrProviderFactory = { ocrEngine }
+        )
+    }
+    val aiPracticeRunner: DesktopAiPracticeRunner by aiPracticeRunnerLazy
+
     override fun close() {
+        runCatching { if (aiPracticeRunnerLazy.isInitialized()) aiPracticeRunner.close() }
+        runCatching { if (knowledgeBuilderLazy.isInitialized()) knowledgeBuilder.close() }
         runCatching { if (importRunnerLazy.isInitialized()) importRunner.close() }
         runCatching { if (generateRunnerLazy.isInitialized()) generateRunner.close() }
         runCatching { if (ocrEngineLazy.isInitialized()) ocrEngine.close() }

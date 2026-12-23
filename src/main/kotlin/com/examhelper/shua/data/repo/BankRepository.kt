@@ -493,7 +493,11 @@ class BankRepository(
 
     suspend fun chapters(bankId: Long): List<String> = questionDao.chaptersOfBank(bankId)
 
-    suspend fun searchAll(keyword: String) = questionDao.searchAll(keyword)
+    suspend fun searchAll(
+        keyword: String,
+        includeArchived: Boolean = false,
+        limit: Int = 200
+    ) = questionDao.searchAll(keyword, includeArchived, limit)
 
     // ---- 标准题库文件导出/导入 ----
 

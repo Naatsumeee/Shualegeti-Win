@@ -72,6 +72,7 @@ import com.examhelper.shua.data.storage.ThemeAssetStore
 import com.examhelper.shua.ui.platform.DesktopFileDialogs
 import com.examhelper.shua.ui.platform.loadImageBitmap
 import com.examhelper.shua.ui.theme.CustomThemeConfig
+import com.examhelper.shua.ui.theme.FrostedDialog
 import com.examhelper.shua.ui.theme.GlassIconButton
 import com.examhelper.shua.ui.theme.ThemeBundle
 import com.examhelper.shua.ui.theme.UiStyle
@@ -273,17 +274,12 @@ fun AppearanceWorkbenchDialog(
             }
         }
     }
-    Dialog(
+    FrostedDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        modifier = Modifier.width(1020.dp).height(780.dp),
+        shape = RoundedCornerShape(22.dp)
     ) {
-        Surface(
-            modifier = Modifier.width(1020.dp).height(780.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.background,
-            border = BorderStroke(1.dp, extra.creamLineStrong),
-            shadowElevation = 24.dp
-        ) {
+        Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),

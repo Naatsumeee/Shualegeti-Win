@@ -83,15 +83,22 @@ import androidx.compose.ui.unit.sp
 import com.examhelper.shua.AppContainer
 import com.examhelper.shua.data.db.QuestionBank
 import com.examhelper.shua.data.db.StudyMode
+import com.examhelper.shua.data.model.JsonCodec
 import com.examhelper.shua.data.model.StudyFilter
 import com.examhelper.shua.ui.dialogs.GenerateAnswersDialog
 import com.examhelper.shua.ui.dialogs.ImportDocumentDialog
 import com.examhelper.shua.ui.dialogs.ProvidersDialog
 import com.examhelper.shua.ui.dialogs.ShuaBackupDialog
+import com.examhelper.shua.ui.exam.ExamView
+import com.examhelper.shua.ui.knowledge.KnowledgeView
+import com.examhelper.shua.ui.search.SearchView
+import com.examhelper.shua.ui.stats.StatsView
+import com.examhelper.shua.ui.wrongbook.WrongBookView
 import com.examhelper.shua.ui.platform.ClipboardPayload
 import com.examhelper.shua.ui.platform.readClipboardPayload
 import com.examhelper.shua.ui.settings.AppearanceWorkbenchDialog
 import com.examhelper.shua.ui.study.StudyController
+import com.examhelper.shua.ui.theme.FrostedDialog
 import com.examhelper.shua.ui.theme.FrostedGlassPanel
 import com.examhelper.shua.ui.theme.ShuaMotion
 import com.examhelper.shua.ui.theme.shuaColors
@@ -162,6 +169,7 @@ fun DesktopWorkbench(
     var backupInitialAction by remember { mutableStateOf<BackupInitialAction?>(null) }
     var showProviders by remember { mutableStateOf(false) }
     var showAppearance by remember { mutableStateOf(false) }
+    var showExam by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
     var pendingImportFiles by remember { mutableStateOf<List<File>>(emptyList()) }
     var pendingImportText by remember { mutableStateOf("") }
@@ -264,6 +272,8 @@ fun DesktopWorkbench(
         } else if (event.key == Key.Escape) {
             resetFocus()
             true
+        } else if (destination != WorkbenchDestination.STUDY || showExam) {
+            false
         } else if (focusTracker.isTextInputFocused) {
             false
         } else if (state.session?.question == null) {
@@ -325,35 +335,57 @@ fun DesktopWorkbench(
                 label = "workbenchDestination",
                 modifier = Modifier.weight(1f).fillMaxHeight()
             ) { currentDest ->
-                if (currentDest != WorkbenchDestination.STUDY) {
-                    Box(Modifier.fillMaxSize().padding(12.dp)) {
-                        FrostedGlassPanel(Modifier.fillMaxSize(), elevation = 12.dp) {
-                            Column(
-                                Modifier.align(Alignment.Center).padding(28.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = currentDest.icon,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(36.dp)
-                                )
-                                Text(
-                                    "${currentDest.label} 模块即将挂载",
-                                    style = serifTitle(20.sp, FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    "毛玻璃导航框架与过渡动画已就绪，下一阶段接入完整功能。",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = shuaColors.inkSoft
-                                )
+                when (currentDest) {
+                    WorkbenchDestination.WRONGBOOK -> WrongBookView(
+                        container = container,
+                        onStartStudy = { bankId, mode, filterJson ->
+                            val filter = StudyFilter.fromFingerprint(filterJson) ?: StudyFilter()
+                            controller.loadSession(bankId, mode, filter)
+                            selectedBankId = bankId
+                            destination = WorkbenchDestination.STUDY
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    WorkbenchDestination.STATS -> StatsView(
+                        container = container,
+                        onStartStudy = { bankId, mode, filterJson ->
+                            val filter = StudyFilter.fromFingerprint(filterJson) ?: StudyFilter()
+                            controller.loadSession(bankId, mode, filter)
+                            selectedBankId = bankId
+                            destination = WorkbenchDestination.STUDY
+                        },
+                        onOpenQuestion = { qId ->
+                            scope.launch {
+                                val q = withContext(Dispatchers.IO) { container.db.questionDao().getById(qId) }
+                                if (q != null) {
+                                    controller.loadSession(q.bankId, StudyMode.STANDARD, StudyFilter())
+                                    selectedBankId = q.bankId
+                                    destination = WorkbenchDestination.STUDY
+                                }
                             }
-                        }
-                    }
-                } else {
-                    Column(Modifier.fillMaxSize()) {
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    WorkbenchDestination.KNOWLEDGE -> KnowledgeView(
+                        container = container,
+                        onOpenBank = { bankId ->
+                            controller.loadSession(bankId, StudyMode.STANDARD, StudyFilter())
+                            selectedBankId = bankId
+                            destination = WorkbenchDestination.STUDY
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    WorkbenchDestination.SEARCH -> SearchView(
+                        container = container,
+                        onOpenQuestion = { bankId, _ ->
+                            controller.loadSession(bankId, StudyMode.STANDARD, StudyFilter())
+                            selectedBankId = bankId
+                            destination = WorkbenchDestination.STUDY
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    WorkbenchDestination.STUDY -> {
+                        Column(Modifier.fillMaxSize()) {
                         WorkbenchTopBar(
                             bankName = state.bankName,
                             chapter = state.filter.chapters.singleOrNull(),
@@ -367,6 +399,7 @@ fun DesktopWorkbench(
                             onToggleLeft = { leftCollapsed = !leftCollapsed },
                             onToggleRight = { rightCollapsed = !rightCollapsed },
                             onSwitchMode = switchMode,
+                            onOpenExam = { showExam = true },
                             onOpenImport = { openImportDialog(emptyList(), "") },
                             onOpenBackup = {
                                 backupInitialAction = null
@@ -435,6 +468,9 @@ fun DesktopWorkbench(
                                     controller = controller,
                                     state = state,
                                     focusTracker = focusTracker,
+                                    banks = banks,
+                                    onOpenBank = openBank,
+                                    onImportDocument = { openImportDialog(emptyList(), "") },
                                     onImportShua = {
                                         backupInitialAction = BackupInitialAction.IMPORT_SHUA
                                         showBackup = true
@@ -479,6 +515,7 @@ fun DesktopWorkbench(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -534,6 +571,25 @@ fun DesktopWorkbench(
             onDismiss = { showProviders = false }
         )
     }
+    if (showExam) {
+        FrostedDialog(
+            onDismissRequest = { showExam = false },
+            modifier = Modifier.width(1080.dp).height(760.dp),
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            ExamView(
+                container = container,
+                onOpenQuestion = { bankId, _ ->
+                    showExam = false
+                    controller.loadSession(bankId, StudyMode.STANDARD, StudyFilter())
+                    selectedBankId = bankId
+                    destination = WorkbenchDestination.STUDY
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+
     if (showAppearance) {
         AppearanceWorkbenchDialog(
             settings = settings,
@@ -581,6 +637,7 @@ private fun WorkbenchTopBar(
     onToggleLeft: () -> Unit,
     onToggleRight: () -> Unit,
     onSwitchMode: (StudyMode) -> Unit,
+    onOpenExam: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenProviders: () -> Unit,
@@ -648,6 +705,7 @@ private fun WorkbenchTopBar(
 
         Spacer(Modifier.width(2.dp))
 
+        TopAction(Icons.Filled.UploadFile, "模拟测试", onOpenExam)
         TopAction(Icons.Filled.UploadFile, "+ 导入文档", onOpenImport)
         TopAction(Icons.Filled.Save, "导入/备份", onOpenBackup)
         TopAction(Icons.Filled.Settings, "AI 模型", onOpenProviders)

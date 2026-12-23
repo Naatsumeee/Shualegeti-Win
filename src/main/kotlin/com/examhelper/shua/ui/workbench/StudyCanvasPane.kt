@@ -13,6 +13,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,6 +78,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.examhelper.shua.AppContainer
 import com.examhelper.shua.data.db.Question
+import com.examhelper.shua.data.db.QuestionBank
 import com.examhelper.shua.data.db.QuestionType
 import com.examhelper.shua.data.db.StudyMode
 import com.examhelper.shua.data.model.JsonCodec
@@ -90,12 +92,14 @@ import com.examhelper.shua.ui.study.StudyUiState
 import com.examhelper.shua.ui.theme.ChipTone
 import com.examhelper.shua.ui.theme.Latex
 import com.examhelper.shua.ui.theme.PaperCard
+import com.examhelper.shua.ui.theme.FrostedGlassPanel
 import com.examhelper.shua.ui.theme.QuestionNumberBadge
 import com.examhelper.shua.ui.theme.SemanticChip
 import com.examhelper.shua.ui.theme.ShuaMotion
 import com.examhelper.shua.ui.theme.monoStyle
 import com.examhelper.shua.ui.theme.serifTitle
 import com.examhelper.shua.ui.theme.shuaColors
+import com.examhelper.shua.ui.theme.springInteractive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -106,6 +110,9 @@ fun StudyCanvasPane(
     controller: StudyController,
     state: StudyUiState,
     focusTracker: WorkbenchFocusTracker,
+    banks: List<QuestionBank> = emptyList(),
+    onOpenBank: (Long) -> Unit = {},
+    onImportDocument: () -> Unit = {},
     onImportShua: () -> Unit,
     onImportQbk: () -> Unit,
     modifier: Modifier = Modifier
@@ -138,7 +145,7 @@ fun StudyCanvasPane(
         ) { key ->
             when {
                 key == "loading" -> LoadingView()
-                key == "welcome" -> OnboardingView(onImportShua, onImportQbk)
+                key == "welcome" -> WelcomeDashboardView(banks, onOpenBank, onImportDocument, onImportShua, onImportQbk)
                 key == "finished" -> FinishedView(state, controller)
                 key == "empty" -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -167,47 +174,117 @@ private fun LoadingView() {
 }
 
 @Composable
-private fun OnboardingView(onImportShua: () -> Unit, onImportQbk: () -> Unit) {
+private fun WelcomeDashboardView(
+    banks: List<QuestionBank>,
+    onOpenBank: (Long) -> Unit,
+    onImportDocument: () -> Unit,
+    onImportShua: () -> Unit,
+    onImportQbk: () -> Unit
+) {
     val extra = shuaColors
+    val recentBanks = remember(banks) {
+        banks.filterNot { it.archived }
+            .sortedWith(compareByDescending<QuestionBank> { it.pinned }.thenByDescending { it.id })
+            .take(6)
+    }
     Box(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
-            Modifier.fillMaxWidth().widthIn(max = 760.dp).padding(horizontal = 32.dp, vertical = 44.dp),
+            Modifier.fillMaxWidth().widthIn(max = 780.dp).padding(horizontal = 32.dp, vertical = 40.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             Text(
                 "刷了个题",
-                style = serifTitle(38.sp, FontWeight.SemiBold),
+                style = serifTitle(40.sp, FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                "把手机里的题库搬到桌面，认真刷完每一道。",
+                if (recentBanks.isEmpty()) "把手机里的题库或文档拖进来，认真刷完每一道。"
+                else "选择一个题库继续练习，或导入新文档开始整理。",
                 style = MaterialTheme.typography.bodyLarge,
                 color = extra.inkSoft,
                 textAlign = TextAlign.Center
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
-                    onClick = onImportShua,
-                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp)
+                    onClick = onImportDocument,
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 13.dp)
                 ) {
-                    Icon(Icons.Filled.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("导入手机 .shua 备份")
+                    Text("+ 导入文档 / 扫描件")
+                }
+                OutlinedButton(
+                    onClick = onImportShua,
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 13.dp)
+                ) {
+                    Icon(Icons.Filled.CloudDownload, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text("导入 .shua 备份")
                 }
                 OutlinedButton(
                     onClick = onImportQbk,
-                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp)
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 13.dp)
                 ) {
-                    Icon(Icons.Filled.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("导入 .qbk 题库")
+                    Icon(Icons.Filled.FolderOpen, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text("导入 .qbk")
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            if (recentBanks.isNotEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "快速继续",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = extra.inkSoft
+                    )
+                    recentBanks.chunked(2).forEach { rowBanks ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            rowBanks.forEach { bank ->
+                                val interaction = remember { MutableInteractionSource() }
+                                FrostedGlassPanel(
+                                    shape = RoundedCornerShape(14.dp),
+                                    elevation = 6.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .springInteractive(interaction, hoverScale = 1.02f, pressScale = 0.97f)
+                                        .clickable(interactionSource = interaction, indication = null) {
+                                            onOpenBank(bank.id)
+                                        }
+                                ) {
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(
+                                                bank.name,
+                                                style = serifTitle(15.sp, FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (bank.pinned) SemanticChip("置顶", ChipTone.Brand)
+                                        }
+                                        Text(
+                                            bank.sourceFileName?.ifBlank { null } ?: "本地题库 · 点击开始练习",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = extra.inkFaint,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                            if (rowBanks.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(2.dp))
             ShortcutCheatSheet()
         }
     }
@@ -491,33 +568,50 @@ private fun OptionRow(
     onClick: () -> Unit
 ) {
     val extra = shuaColors
+    val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(12.dp)
-    val background = when {
-        showResult && isExpected -> extra.verdantSoft
-        showResult && selected && !isExpected -> extra.sageSoft
-        selected -> extra.terracottaSoft
-        else -> MaterialTheme.colorScheme.surface
-    }
-    val borderColor = when {
-        showResult && isExpected -> extra.verdant
-        showResult && selected && !isExpected -> extra.sage
-        selected -> extra.terracotta
-        else -> extra.creamLineStrong
-    }
-    val keyBg = when {
-        showResult && isExpected -> extra.verdant
-        showResult && selected && !isExpected -> extra.sage
-        selected -> extra.terracotta
-        else -> MaterialTheme.colorScheme.surfaceVariant
-    }
+    val background by androidx.compose.animation.animateColorAsState(
+        when {
+            showResult && isExpected -> extra.verdantSoft
+            showResult && selected && !isExpected -> extra.sageSoft
+            selected -> extra.terracottaSoft
+            else -> MaterialTheme.colorScheme.surface
+        },
+        tween(180),
+        label = "optBg"
+    )
+    val borderColor by androidx.compose.animation.animateColorAsState(
+        when {
+            showResult && isExpected -> extra.verdant
+            showResult && selected && !isExpected -> extra.sage
+            selected -> extra.terracotta
+            else -> extra.creamLineStrong
+        },
+        tween(180),
+        label = "optBorder"
+    )
+    val keyBg by androidx.compose.animation.animateColorAsState(
+        when {
+            showResult && isExpected -> extra.verdant
+            showResult && selected && !isExpected -> extra.sage
+            selected -> extra.terracotta
+            else -> MaterialTheme.colorScheme.surfaceVariant
+        },
+        tween(180),
+        label = "optKeyBg"
+    )
     val keyFg = if (selected || (showResult && isExpected)) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier
             .fillMaxWidth()
+            .springInteractive(interaction, hoverScale = 1.008f, pressScale = 0.985f, enabled = enabled)
             .clip(shape)
             .background(background)
             .border(1.5.dp, borderColor, shape)
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (enabled) Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                else Modifier
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp)

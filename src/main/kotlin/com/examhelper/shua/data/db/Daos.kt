@@ -184,21 +184,32 @@ interface QuestionDao {
         val bankName: String,
         val type: QuestionType,
         val stem: String,
-        val answer: String?
+        val answer: String?,
+        val chapter: String? = null,
+        val optionsJson: String? = null,
+        val analysis: String? = null,
+        val bankArchived: Boolean = false
     )
 
     @Query("""
         SELECT q.id AS id, q.bankId AS bankId, b.name AS bankName, q.type AS type,
-               q.stem AS stem, q.answer AS answer
+               q.stem AS stem, q.answer AS answer, q.chapter AS chapter,
+               q.optionsJson AS optionsJson, q.analysis AS analysis,
+               COALESCE(b.archived, 0) AS bankArchived
         FROM questions q JOIN banks b ON b.id = q.bankId
-        WHERE q.stem LIKE '%' || :keyword || '%'
-           OR q.answer LIKE '%' || :keyword || '%'
-           OR q.analysis LIKE '%' || :keyword || '%'
-           OR q.optionsJson LIKE '%' || :keyword || '%'
+        LEFT JOIN banks g ON g.id = b.groupId
+        WHERE (:includeArchived = 1 OR (COALESCE(b.archived, 0) = 0 AND COALESCE(g.archived, 0) = 0))
+          AND (q.stem LIKE '%' || :keyword || '%'
+            OR q.optionsJson LIKE '%' || :keyword || '%'
+            OR q.analysis LIKE '%' || :keyword || '%')
         ORDER BY q.bankId, q.orderInBank
         LIMIT :limit
     """)
-    suspend fun searchAll(keyword: String, limit: Int = 200): List<SearchRow>
+    suspend fun searchAll(
+        keyword: String,
+        includeArchived: Boolean = false,
+        limit: Int = 200
+    ): List<SearchRow>
 }
 
 @Dao
@@ -377,6 +388,9 @@ interface RecordDao {
 
     @Query("UPDATE wrong_records SET mastered = 1, rebrushFailed = 0 WHERE questionId = :questionId")
     suspend fun markMastered(questionId: Long)
+
+    @Query("UPDATE wrong_records SET mastered = 0 WHERE questionId = :questionId")
+    suspend fun unmarkMastered(questionId: Long)
 
     @Query("UPDATE wrong_records SET mastered = 1, rebrushFailed = 0 WHERE questionId IN (:questionIds)")
     suspend fun markMasteredBatch(questionIds: List<Long>)

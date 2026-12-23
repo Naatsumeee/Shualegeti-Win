@@ -57,6 +57,7 @@ import com.examhelper.shua.data.model.ShuaBankFile
 import com.examhelper.shua.data.repo.LocalDataRepository
 import com.examhelper.shua.ui.platform.DesktopFileDialogs
 import com.examhelper.shua.ui.theme.ChipTone
+import com.examhelper.shua.ui.theme.FrostedDialog
 import com.examhelper.shua.ui.theme.GlassIconButton
 import com.examhelper.shua.ui.theme.PaperCard
 import com.examhelper.shua.ui.theme.SemanticChip
@@ -240,17 +241,12 @@ fun ShuaBackupDialog(
         }
     }
 
-    Dialog(
+    FrostedDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        modifier = Modifier.width(740.dp).heightIn(min = 420.dp, max = 700.dp),
+        shape = RoundedCornerShape(22.dp)
     ) {
-        Surface(
-            modifier = Modifier.width(740.dp).heightIn(min = 420.dp, max = 700.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.background,
-            border = BorderStroke(1.dp, extra.creamLineStrong),
-            shadowElevation = 24.dp
-        ) {
+        Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),

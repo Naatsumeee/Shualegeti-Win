@@ -145,6 +145,35 @@ fun ImportDocumentDialog(
     var previewBankName by remember { mutableStateOf("") }
     var loadingPreviewId by remember { mutableStateOf<String?>(null) }
     var committing by remember { mutableStateOf(false) }
+    var pendingFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+
+    fun stageFiles(files: List<File>) {
+        val valid = files.filter { it.isFile }
+        if (valid.isEmpty()) {
+            error = "未找到可导入的本地文件"
+            return
+        }
+        val existingKeys = pendingFiles.mapTo(mutableSetOf()) { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }
+        val added = valid.filter { existingKeys.add(runCatching { it.canonicalPath }.getOrDefault(it.absolutePath)) }
+        if (added.isNotEmpty()) {
+            pendingFiles = pendingFiles + added
+            error = null
+            status = "已添加到待导入清单（共 ${pendingFiles.size} 个文件），确认参数后点击「开始导入」"
+        } else {
+            status = "文件已在待导入清单中"
+        }
+    }
+
+    fun copyFormatPrompt() {
+        runCatching {
+            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(FORMAT_PROMPT_TEMPLATE), null)
+        }.onSuccess {
+            error = null
+            status = "已复制 AI 格式化提示词到剪贴板"
+        }.onFailure {
+            error = "复制失败：${it.message?.take(100) ?: "未知错误"}"
+        }
+    }
 
     fun currentOptions() = ImportOptions(
         useLlm = useLlm,
@@ -204,7 +233,20 @@ fun ImportDocumentDialog(
                     notes += "检测到全量备份 ${file.name}，请点击左栏「备份与互通」预览并恢复"
                 }
                 "kbk" -> {
-                    notes += "检测到知识库包 ${file.name}，请到「知识库」视图导入"
+                    val res = withContext(Dispatchers.IO) {
+                        runCatching {
+                            container.knowledgeRepo.importKbkBytes(
+                                bytes = file.readBytes(),
+                                imageStore = container.kbImageStore,
+                                fallbackName = file.name
+                            )
+                        }
+                    }
+                    res.onSuccess {
+                        notes += "KBK 极速入库：${file.name}"
+                    }.onFailure {
+                        error = "KBK 导入失败（${file.name}）：${it.message?.take(140) ?: "格式无效"}"
+                    }
                 }
             }
         }
@@ -239,7 +281,7 @@ fun ImportDocumentDialog(
             }.onFailure {
                 error = "打开文件选择器失败：${it.message?.take(120) ?: "未知错误"}"
             }.getOrNull().orEmpty()
-            if (files.isNotEmpty()) enqueueFilesNow(files)
+            if (files.isNotEmpty()) stageFiles(files)
         }
     }
 
@@ -251,9 +293,9 @@ fun ImportDocumentDialog(
                 readClipboardPayload(container.storage.importsDir)
             }
             when (payload) {
-                is ClipboardPayload.ImageFile -> enqueueFilesNow(listOf(payload.file))
+                is ClipboardPayload.ImageFile -> stageFiles(listOf(payload.file))
                 is ClipboardPayload.Files -> {
-                    if (payload.files.isNotEmpty()) enqueueFilesNow(payload.files)
+                    if (payload.files.isNotEmpty()) stageFiles(payload.files)
                     else error = "剪贴板中没有可导入的文件"
                 }
                 is ClipboardPayload.Text -> {
@@ -355,22 +397,17 @@ fun ImportDocumentDialog(
 
     LaunchedEffect(initialFiles) {
         if (initialFiles.isNotEmpty()) {
-            enqueueFilesNow(initialFiles)
+            stageFiles(initialFiles)
             onInitialFilesConsumed()
         }
     }
 
-    Dialog(
+    FrostedDialog(
         onDismissRequest = { if (!committing) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        modifier = Modifier.width(980.dp).height(760.dp),
+        shape = RoundedCornerShape(22.dp)
     ) {
-        Surface(
-            modifier = Modifier.width(980.dp).height(760.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.background,
-            border = BorderStroke(1.dp, extra.creamLineStrong),
-            shadowElevation = 24.dp
-        ) {
+        Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
@@ -512,6 +549,116 @@ fun ImportDocumentDialog(
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text("直接粘贴文本", style = MaterialTheme.typography.labelMedium)
+                            }
+                            TextButton(
+                                onClick = { copyFormatPrompt() },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                modifier = Modifier.height(36.dp)
+                            ) {
+                                Text("复制 AI 格式化提示词", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+
+                        if (useLlm && enabledProviders.isEmpty()) {
+                            PaperCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                container = extra.amberSoft,
+                                borderColor = extra.amber.copy(alpha = 0.55f),
+                                elevation = 0.dp
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(
+                                        "尚未配置启用的 AI 模型，文档解析将自动回退离线正则或可先切为离线模式。",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedButton(
+                                        onClick = { useLlm = false },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                        modifier = Modifier.height(30.dp)
+                                    ) {
+                                        Text("切为离线正则", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+
+                        if (pendingFiles.isNotEmpty()) {
+                            PaperCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                borderColor = extra.terracotta.copy(alpha = 0.45f),
+                                elevation = 0.dp
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            "待导入清单（${pendingFiles.size}）",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Spacer(Modifier.weight(1f))
+                                        TextButton(onClick = { pendingFiles = emptyList() }) {
+                                            Text("清空", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        Spacer(Modifier.width(6.dp))
+                                        Button(
+                                            onClick = {
+                                                val toRun = pendingFiles
+                                                scope.launch {
+                                                    if (enqueueFilesNow(toRun)) pendingFiles = emptyList()
+                                                }
+                                            },
+                                            enabled = !busy,
+                                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                                            modifier = Modifier.height(32.dp)
+                                        ) {
+                                            Text(if (busy) "正在入队…" else "开始导入 (${pendingFiles.size})", style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
+                                    pendingFiles.forEach { file ->
+                                        val isFast = file.extension.lowercase() in FAST_PATH_EXTENSIONS
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            SemanticChip(
+                                                if (isFast) "极速直入" else "OCR/解析",
+                                                if (isFast) ChipTone.Verdant else ChipTone.Brand
+                                            )
+                                            Text(
+                                                file.name,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                "${(file.length() / 1024L).coerceAtLeast(1L)} KB",
+                                                style = monoStyle(11.sp),
+                                                color = extra.inkFaint
+                                            )
+                                            TextButton(
+                                                onClick = { pendingFiles = pendingFiles.filterNot { it.absolutePath == file.absolutePath } },
+                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                                modifier = Modifier.height(26.dp)
+                                            ) {
+                                                Text("移除", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 

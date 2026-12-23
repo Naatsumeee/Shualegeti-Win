@@ -590,6 +590,17 @@ class StudyRepository(
 
     suspend fun markMastered(questionId: Long) = recordDao.markMastered(questionId)
 
+    /** 错题本「已掌握」双向切换：重新放回未掌握池时保留原重刷失败标记。 */
+    suspend fun toggleMastered(questionId: Long): Boolean {
+        val current = recordDao.getWrong(questionId) ?: return false
+        if (current.mastered) {
+            recordDao.unmarkMastered(questionId)
+            return false
+        }
+        recordDao.markMastered(questionId)
+        return true
+    }
+
     suspend fun removeWrong(questionId: Long) = recordDao.removeWrong(questionId)
 
     /** 重点标记开关（只对已在错题本里的题有意义） */
